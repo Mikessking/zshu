@@ -5,7 +5,7 @@
 - 适用客户端：iOS / Android 原生客户端
 - 服务端：zshu Python 服务
 - 机器可读描述：`GET /api/v1/openapi.json`（OpenAPI 3.1）
-- 兼容承诺：H5 已切换到 `/api/v1/modules/tianshu/cast`；原 `/api/casts`、`/api/ai/divination`、`/api/auth/*` 保持兼容。
+- 兼容承诺：H5 已切换到 `/api/v1/modules/tianshu/cast`；旧 `/api/casts` 读取保留，写入接口已下线（410）。
 
 ## 1. 基础约定
 
@@ -545,7 +545,8 @@ Content-Type: application/json
 ### 4.4 行为约定
 
 - 服务端使用加密安全随机数生成随机/铜钱结果。
-- 数字问卦映射与 H5 完全一致：先取两个数定上下卦，再以两数之和定动爻。
+- 数字问卦映射与 H5 完全一致：先取两个数定上下卦，再以两数之和定动爻；
+  取模使用 1..8 / 1..6 循环映射，余数 0 归到 8（坤）或 6（上爻）。
 - 卦象由 `engine.build_cast()` 统一推导；客户端提交的卦名不会被信任。
 - `save=true` 时写入与 H5 相同的 `records` 表，后续 `/api/v1/modules/tianshu/casts` 可读取。
 - 该接口不调用 AI，不消耗 AI 额度。
@@ -611,14 +612,26 @@ Authorization: Bearer <access_token>
 - `server_time` 在查询前取值，客户端完整合并后保存为下次 `since`。
 - 每账号最多保留 100 条记录与 500 条删除墓碑；`has_more=true` 时用同一 `since` 继续拉取。
 
-### 5.4 旧流程写入
+### 5.4 旧流程写入已下线
 
 ```
 POST /api/v1/modules/tianshu/casts
-Authorization: Bearer <access_token>
+POST /api/casts
 ```
 
-H5 已使用 `/cast` 保存记录；旧 `/api/casts` 仍保留兼容，App 建议优先使用 `/cast` 的 `save=true`，避免重复提交。
+这两个旧写入地址现在统一返回：
+
+```json
+{
+  "ok": false,
+  "error": "旧写入接口已下线，请使用 POST /api/v1/modules/tianshu/cast 并设置 save=true",
+  "code": "legacy_cast_removed",
+  "replacement": "/api/v1/modules/tianshu/cast"
+}
+```
+
+HTTP 状态码为 `410 Gone`。旧接口允许客户端自带六爻或卦名，无法保证服务端权威，
+因此不再接受写入；读取历史仍可使用 `GET /api/v1/modules/tianshu/casts`。
 
 ## 6. AI 解卦
 
@@ -725,5 +738,5 @@ Content-Type: application/json
 
 ## 10. 兼容性声明
 
-- H5 已切换到 `/api/v1/modules/tianshu/cast`；旧 `/api/casts` 保留兼容。
+- H5 已切换到 `/api/v1/modules/tianshu/cast`；旧 `/api/casts` 读取保留，写入已下线（410）。
 - 若后续调整 `/cast` 响应，将按契约版本升级，并保留旧字段。

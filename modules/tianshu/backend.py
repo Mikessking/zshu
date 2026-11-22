@@ -102,41 +102,8 @@ def _delete_record(handler, user, sub):
     handler.send_json({"ok": True, "deleted": 1, "id": record_id})
 
 
-def _add_cast(handler, user):
-    data = handler.read_json_body()
-    mode = engine.clean(data.get("mode"), 60) or "起卦"
-    question = engine.clean(data.get("question"), 300)
-    hexagram = engine.clean(data.get("hexagram"), 30)
-    detail = engine.clean(data.get("detail"), 300)
-    vals = data.get("vals")
-    vals_json = ""
-    derived = None
-    if (
-        isinstance(vals, list)
-        and len(vals) == 6
-        and all(
-            isinstance(value, int) and not isinstance(value, bool) and value in (6, 7, 8, 9)
-            for value in vals
-        )
-    ):
-        derived = engine.build_values({"vals": vals, "mode": mode, "question": question})
-        vals_json = json.dumps(vals, ensure_ascii=False)
-    if derived:
-        hexagram = derived["ben_name"]
-        detail = (
-            derived["upper_name"] + "上 " + derived["lower_name"] + "下 · 第 "
-            + derived["order_no"] + " 卦 · 动爻 " + derived["moving"]
-        )
-    if not hexagram:
-        raise ValueError("卦象信息不完整")
-    cast_id = store.insert_record(
-        user["id"], user["username"], mode, question, hexagram, detail, vals=vals_json
-    )
-    handler.send_json({"ok": True, "id": cast_id})
-
-
 def _cast(handler, user):
-    """服务端起卦：H5 与 App 共用同一份权威推导，旧 /api/casts 保持兼容。"""
+    """服务端起卦：H5 与 App 共用同一份权威推导；旧写入接口已下线。"""
     data = handler.read_json_body()
     payload = cast_service.cast(data)
     record_id = 0
@@ -289,9 +256,14 @@ def handle(handler, method: str, path: str, query, admin_user=None) -> bool:
         return True
 
     if method == "POST" and sub in ("/casts", "/api/casts"):
-        user = _user(handler)
-        if user:
-            _add_cast(handler, user)
+        # 旧写入接口允许客户端自带六爻或卦名，无法保证服务端权威；
+        # H5 与 App 已统一使用 /cast，这里明确下线，避免伪造记录。
+        handler.send_json({
+            "ok": False,
+            "error": "旧写入接口已下线，请使用 POST /api/v1/modules/tianshu/cast 并设置 save=true",
+            "code": "legacy_cast_removed",
+            "replacement": "/api/v1/modules/tianshu/cast",
+        }, 410)
         return True
 
     if method == "GET" and sub in ("/ai/divination/quota", "/api/ai/divination/quota"):

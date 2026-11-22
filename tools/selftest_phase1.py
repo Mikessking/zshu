@@ -476,12 +476,29 @@ def main() -> int:
     check("超管账户不进入用户库", int(legacy_admins or 0) == 0, str(legacy_admins))
     check("管理端会话独立存储", config.ADMIN_DB_PATH.exists())
 
-    status, raw, _ = http("POST", "/api/casts", {
+    legacy_body = {
         "mode": "手动起卦", "question": "测试",
         "hexagram": "水雷屯", "detail": "坎上 震下 · 第 3 卦 · 初九",
         "vals": [9, 8, 8, 8, 7, 8],
-    }, cookie=user_cookie)
-    check("天枢写入问卦记录", status == 200 and json_of((status, raw, {})).get("id", 0) > 0)
+    }
+    status, raw, _ = http("POST", "/api/casts", legacy_body, cookie=user_cookie)
+    check(
+        "旧写入接口已下线",
+        status == 410
+        and json_of((status, raw, {})).get("code") == "legacy_cast_removed",
+        str(status),
+    )
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianshu/casts", legacy_body, cookie=user_cookie
+    )
+    check("旧模块写入接口已下线", status == 410, str(status))
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianshu/cast",
+        {"mode": "number", "numbers": [7, 8], "question": "测试", "save": True},
+        cookie=user_cookie,
+    )
+    first_record_id = (json_of((status, raw, {})).get("cast") or {}).get("record_id", 0)
+    check("天枢写入问卦记录", status == 200 and first_record_id > 0, str(status))
     status, raw, _ = http("GET", "/api/casts", cookie=user_cookie)
     check("天枢读取问卦记录", status == 200 and json_of((status, raw, {})).get("total") == 1)
 
@@ -564,6 +581,44 @@ def main() -> int:
         and boundary_cast.get("ben", {}).get("name") == "坤为地"
         and boundary_cast.get("vals") == [8, 8, 8, 6, 8, 8]
         and boundary_cast.get("moving", [{}])[0].get("name") == "六四",
+    )
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianshu/cast",
+        {"mode": "number", "numbers": [16, 16], "question": "循环边界"},
+        cookie=user_cookie,
+    )
+    cycle_16 = json_of((status, raw, {})).get("cast") or {}
+    check(
+        "/cast 数字循环 16/16",
+        status == 200
+        and cycle_16.get("ben", {}).get("name") == "坤为地"
+        and cycle_16.get("vals") == [8, 6, 8, 8, 8, 8]
+        and cycle_16.get("moving", [{}])[0].get("name") == "六二",
+        str(status) + " " + raw[:160].decode("utf-8", "replace"),
+    )
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianshu/cast",
+        {"mode": "number", "numbers": [6, 6], "question": "动爻边界"},
+        cookie=user_cookie,
+    )
+    cycle_6 = json_of((status, raw, {})).get("cast") or {}
+    check(
+        "/cast 数字循环 6/6",
+        status == 200
+        and cycle_6.get("ben", {}).get("name") == "坎为水"
+        and cycle_6.get("vals") == [8, 7, 8, 8, 7, 6]
+        and cycle_6.get("moving", [{}])[0].get("name") == "上六",
+        str(status) + " " + raw[:160].decode("utf-8", "replace"),
+    )
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianshu/cast",
+        {"mode": "number", "numbers": [1000000001, 1]},
+        cookie=user_cookie,
+    )
+    check(
+        "/cast 拒绝超大数字",
+        status == 400 and json_of((status, raw, {})).get("code") == "bad_request",
+        str(status),
     )
 
     status, raw, _ = http(

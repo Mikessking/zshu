@@ -52,11 +52,31 @@ def coin_vals() -> list:
     return vals
 
 
+def _number(value) -> int:
+    """校验数字问卦的单个输入。"""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise CastError("数字问卦需要两个正整数")
+    if value < 1 or value > MAX_NUMBER:
+        raise CastError("数字问卦需要 1–" + str(MAX_NUMBER) + " 之间的正整数")
+    return value
+
+
+def _cycle(value: int, size: int) -> int:
+    """把整数映射到 1..size 的循环序号；余数 0 归到 size。"""
+    return (int(value) - 1) % size + 1
+
+
 def number_vals(a: int, b: int) -> list:
-    """数字问卦：两数定上下卦，和数定动爻。"""
-    upper_number = a % 8 or 8
-    lower_number = b % 8 or 8
-    moving_number = (a + b) % 6 or 6
+    """数字问卦：两数定上下卦，和数定动爻。
+
+    取模使用显式循环映射：1..8 对应先天八卦，1..6 对应六爻；
+    余数 0 归到 8（坤）或 6（上爻），不会出现 0 号卦或 0 号爻。
+    """
+    a = _number(a)
+    b = _number(b)
+    upper_number = _cycle(a, 8)
+    lower_number = _cycle(b, 8)
+    moving_number = _cycle(a + b, 6)
     bin_value = XIAN_TRIGRAMS[lower_number] + XIAN_TRIGRAMS[upper_number]
     vals = []
     for index, bit in enumerate(bin_value):
@@ -72,17 +92,7 @@ def _numbers(data: dict) -> tuple:
     values = data.get("numbers")
     if not isinstance(values, list) or len(values) != 2:
         raise CastError("数字问卦需要两个正整数")
-    clean = []
-    for value in values:
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, int)
-            or value < 1
-            or value > MAX_NUMBER
-        ):
-            raise CastError("数字问卦需要 1–" + str(MAX_NUMBER) + " 之间的正整数")
-        clean.append(value)
-    return clean[0], clean[1]
+    return _number(values[0]), _number(values[1])
 
 
 def cast(data: dict) -> dict:

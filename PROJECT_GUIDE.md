@@ -286,8 +286,8 @@ D:\zshu\
 `/api/v1/modules` 的按角色过滤，游客预览时以 `locked=true` 标记需登录模块。
 
 App API 契约见 `docs/app-api.md`。`/api/v1/modules/tianshu/cast` 是服务端起卦入口，
-H5 已切换到该接口；旧 `/api/casts` 保留兼容。两者共用 `engine.build_values()`，
-保证记录与卦象推导一致。
+H5 已切换到该接口；旧 `/api/casts` 读取保留，`POST` 写入已下线并返回 410。
+两者共用 `engine.build_values()`，保证记录与卦象推导一致。
 
 模块可选实现账号注销钩子：
 
@@ -346,7 +346,7 @@ AccessKey 永不出现在网页响应或日志中。
 | 管理端 | `/admin` | core/admin/* | `/api/admin/*`、`/api/v1/admin/query` | data/* | 管理端 | 否 |
 | 公网/网关 | `/admin/network/*` | core/network/* | `/api/admin/network*` | network.db | 7 个只读视图 | 否 |
 | 本机管理器 | — | manager/*、manager_gui.py | 本地直调 core | network.db、data/admins.db | 8 个页签 | 否 |
-| 天枢 | `/m/tianshu/` | modules/tianshu/* | `/api/casts`、`/api/ai/*`、`/api/prompt-template`、`/api/v1/modules/tianshu/cast`、`/api/admin/records`、`/api/v1/modules/tianshu/*` | tianshu.db | 5 个天枢视图 | 是 |
+| 天枢 | `/m/tianshu/` | modules/tianshu/* | `/api/casts`（GET 读取，POST 已下线）、`/api/ai/*`、`/api/prompt-template`、`/api/v1/modules/tianshu/cast`、`/api/admin/records`、`/api/v1/modules/tianshu/*` | tianshu.db | 5 个天枢视图 | 是 |
 | 新模块模板 | — | modules/_template/* | — | 模块自建 | 模块清单 | 是（模板保留） |
 
 ## 11. 新增/删除/重命名模块与目录
