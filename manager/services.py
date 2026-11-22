@@ -62,6 +62,7 @@ DB_PATH = core_config.DB_PATH
 USER_DB = core_config.USER_DB_PATH
 RECORD_DB = core_config.TIANSHU_DB_PATH
 JOURNAL_DB = core_config.JOURNAL_DB_PATH
+AI_DB = core_config.AI_DB_PATH
 PORT = core_config.PORT
 
 
@@ -807,6 +808,7 @@ def db_sizes():
         ("logs.db", DB_PATH),
         ("journal.db", JOURNAL_DB),
         ("tianshu.db", RECORD_DB),
+        ("ai.db", AI_DB),
     ):
         try:
             values[name] = path.stat().st_size if path.exists() else 0

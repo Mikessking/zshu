@@ -50,10 +50,11 @@ def submit(task: str, user: dict, ip: str, values: dict, meta: dict = None) -> d
         text = prompt.render(config.prompt_template(), values or {})
     except ValueError as exc:
         raise ApiError("AI 提示词配置异常：" + str(exc), 500)
-    usage_id, remaining = usage.acquire_slot(user, ip, task)
+    # 先完成与额度无关的读取，避免取得占位后异常导致用户被永久判定为“生成中”。
     daily_limit = get_user_ai_limit(user["id"])
     summary = str(meta.get("summary") or task)[:200]
     tag = str(meta.get("log_tag") or "AI解卦")[:16]
+    usage_id, remaining = usage.acquire_slot(user, ip, task)
 
     try:
         try:

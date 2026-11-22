@@ -26,6 +26,7 @@ BASE_DIR = config.BASE_DIR
 LOGS_DB = config.DB_PATH
 JOURNAL_DB = config.JOURNAL_DB_PATH
 RECORDS_DB = config.TIANSHU_DB_PATH
+AI_DB = config.AI_DB_PATH
 
 
 def _fail(message: str) -> int:
@@ -148,7 +149,8 @@ def _clear_user_data(skip_confirm: bool) -> int:
     """清空所有用户数据，保留系统设置与超管凭证。"""
     targets = [
         (auth.DB_PATH, ("sessions", "users", "user_prefs")),
-        (RECORDS_DB, ("records", "ai_usage")),
+        (RECORDS_DB, ("records", "record_tombstones")),
+        (AI_DB, ("ai_usage",)),
         (JOURNAL_DB, ("logs",)),
         (LOGS_DB, ("logs", "page_views", "ai_usage")),
     ]

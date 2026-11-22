@@ -822,6 +822,7 @@ def print_check(task_name: str) -> None:
         "logs.db": core_config.DB_PATH,
         "journal.db": core_config.JOURNAL_DB_PATH,
         "tianshu.db": core_config.TIANSHU_DB_PATH,
+        "ai.db": core_config.AI_DB_PATH,
     }
     for name, path in db_paths.items():
         print(name + "：" + (str(path.stat().st_size) + " 字节" if path.exists() else "不存在"))
