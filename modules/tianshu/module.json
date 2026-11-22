@@ -1,0 +1,34 @@
+{
+  "id": "tianshu",
+  "name": "天枢",
+  "version": "1.0.0",
+  "description": "卦象起卦、AI 解卦、问卦历史与天枢后台视图",
+  "entry": "/m/tianshu/",
+  "api_prefix": "/api/v1/modules/tianshu",
+  "legacy_api": [
+    "/api/casts",
+    "/api/ai/divination",
+    "/api/ai/divination/quota",
+    "/api/prompt-template",
+    "/api/admin/records"
+  ],
+  "permissions": ["user"],
+  "clients": {
+    "web": {"entry": "/m/tianshu/", "enabled": true},
+    "app": {"entry": "/m/tianshu/", "enabled": true}
+  },
+  "data": {
+    "db": "data/tianshu.db",
+    "db_env": "MEIHUA_RECORD_DB",
+    "schema_version": 1,
+    "views": ["records", "ai_usage"]
+  },
+  "admin_views": [
+    {"id": "tianshu-overview", "slug": "overview", "name": "数据总览", "index": "一", "title": "天枢 · 数据总览", "sub": "天枢模块的整体运行数据与系统状态"},
+    {"id": "tianshu-logs", "slug": "logs", "name": "日志中心", "index": "二", "title": "天枢 · 日志中心", "sub": "前台访问记录与后台运行日志"},
+    {"id": "tianshu-llm", "slug": "llm", "name": "大模型", "index": "三", "title": "天枢 · 大模型", "sub": "模型 API 接入、调用测试与问卦提示词管理"},
+    {"id": "tianshu-network", "slug": "network", "name": "公网配置", "index": "四", "title": "天枢 · 公网配置（只读）", "sub": "只读查看；修改请在服务器本机综合管理器进行"},
+    {"id": "tianshu-users", "slug": "users", "name": "用户管理", "index": "五", "title": "天枢 · 用户管理", "sub": "账户密码、每日询问次数与问卦解析记录"}
+  ],
+  "min_app_version": "0.1.0"
+}

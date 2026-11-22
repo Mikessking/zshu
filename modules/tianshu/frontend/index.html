@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天枢</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%239c2b2b'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='%23fdf8ee' font-family='serif'%3E%E6%9E%A2%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#f4eee2;
+    --paper-2:#fbf7ee;
+    --ink:#241f1a;
+    --ink-soft:#5d5448;
+    --line:#d9cdb8;
+    --red:#9c2b2b;
+    --red-dark:#7e2020;
+    --gold:#8a6d3b;
+    --jade:#2f6b4f;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;overflow-x:clip}
+  body{
+    margin:0;
+    min-height:100vh;
+    overflow-x:clip;
+    color:var(--ink);
+    font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;
+    line-height:1.78;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+    background:
+      radial-gradient(circle at 12% -5%, rgba(255,255,255,.85), transparent 42%),
+      radial-gradient(circle at 88% 12%, rgba(138,109,59,.09), transparent 46%),
+      var(--paper);
+  }
+  body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:0;
+    pointer-events:none;
+    opacity:.5;
+    background-image:repeating-linear-gradient(0deg, rgba(90,70,40,.03) 0 1px, transparent 1px 3px);
+  }
+  .wrap{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:44px 26px 72px}
+
+  .site-header{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:30px;text-align:left}
+  .brand{display:flex;align-items:center;gap:16px;min-width:0}
+  .account-bar{display:flex;align-items:center;gap:10px;flex:none}
+  .header-clock{
+    font-size:11.5px;letter-spacing:.02em;color:#a39784;
+    font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+  .user-chip{
+    display:flex;align-items:center;gap:8px;
+    padding:6px 12px;border:1px solid #d8cbb3;border-radius:999px;
+    background:#faf5ea;font-size:13px;color:#6d6353;
+    transition:border-color .18s ease,background .18s ease;
+  }
+  .user-chip:hover{border-color:#c9b58f;background:#f6efe1}
+  .user-chip[hidden]{display:none}
+  .user-trigger{
+    display:flex;align-items:center;gap:8px;min-width:0;
+    padding:0;border:0;background:none;
+    font-family:inherit;font-size:13px;color:inherit;cursor:pointer;
+    text-decoration:none;
+  }
+  .user-trigger:hover .user-name{color:var(--red)}
+  .user-trigger:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
+  .user-dot{width:6px;height:6px;flex:none;border-radius:50%;background:var(--jade)}
+  .user-name{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.04em}
+  .user-caret{font-size:9px;line-height:1;color:#a89b85;transform:translateY(1px)}
+  .user-portal-link{
+    padding-left:8px;border-left:1px solid #d8cbb3;
+    font-size:12px;letter-spacing:.04em;color:var(--red);text-decoration:none;
+  }
+  .user-portal-link:hover{text-decoration:underline}
+  .link-btn{
+    border:0;background:none;padding:2px 4px;
+    font-family:inherit;font-size:12.5px;color:var(--red);cursor:pointer;
+  }
+  .link-btn:hover{text-decoration:underline}
+  .seal{
+    width:56px;height:56px;flex:none;display:grid;place-items:center;
+    border-radius:14px;background:var(--red);color:#fdf8ee;font-size:30px;line-height:1;
+    box-shadow:0 10px 24px rgba(156,43,43,.24), inset 0 0 0 1px rgba(255,255,255,.16);
+  }
+  .site-header h1{margin:0;font-size:clamp(24px,3vw,32px);font-weight:600;letter-spacing:.18em;line-height:1.2}
+  .site-header .sub{margin:5px 0 0;font-size:12px;letter-spacing:.1em;color:#8b8172}
+
+  .cast-panel{
+    padding:24px 26px 22px;
+    border:1px solid var(--line);
+    border-radius:18px;
+    background:linear-gradient(180deg,#fdfaf3,#f7f1e4);
+    box-shadow:0 12px 34px rgba(70,50,20,.07);
+  }
+  .cast-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
+  .cast-title{font-size:14px;letter-spacing:.34em;color:#6d6353}
+  .cast-sub{font-size:12px;letter-spacing:.08em;color:#a89b85}
+
+  .mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .mode-card{
+    display:flex;align-items:center;gap:12px;
+    padding:14px 15px;
+    border:1px solid var(--line);border-radius:13px;
+    background:#fffdf8;color:var(--ink);
+    font-family:inherit;text-align:left;cursor:pointer;
+    transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease;
+  }
+  .mode-card:hover{transform:translateY(-1px);border-color:#b9a98d;box-shadow:0 8px 18px rgba(70,50,20,.07)}
+  .mode-card.active{border-color:var(--red);background:#fdf6ec;box-shadow:0 8px 20px rgba(156,43,43,.1)}
+  .mode-index{
+    width:27px;height:27px;flex:none;display:grid;place-items:center;
+    border:1px solid #d8cbb3;border-radius:50%;
+    background:#faf5ea;color:#9a8f7c;font-size:12px;line-height:1;
+    transition:background .18s ease,color .18s ease,border-color .18s ease;
+  }
+  .mode-card.active .mode-index{background:var(--red);border-color:var(--red);color:#fdf8ee}
+  .mode-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .mode-name{font-size:15.5px;letter-spacing:.1em;line-height:1.4;color:var(--ink)}
+  .mode-card.active .mode-name{color:var(--red-dark)}
+  .mode-desc{font-size:11.5px;letter-spacing:.02em;line-height:1.5;color:#9a8f7c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .question-row{display:flex;align-items:center;gap:12px;max-width:720px;margin:20px auto 0}
+  .question-row label{flex:none;font-size:13px;letter-spacing:.12em;color:#7d715f}
+  .question-row input{
+    flex:1;min-width:0;padding:11px 15px;
+    border:1px solid var(--line);border-radius:10px;
+    background:#fffdf8;color:var(--ink);
+    font-family:inherit;font-size:14.5px;outline:none;
+    transition:border-color .18s ease,box-shadow .18s ease;
+  }
+  .question-row input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(138,109,59,.1)}
+  .question-row input::placeholder{color:#b3a790}
+
+  .draw-area{
+    display:flex;flex-direction:column;align-items:center;gap:14px;
+    margin-top:20px;padding-top:20px;
+    border-top:1px dashed #ddd0b8;
+    animation:fade .28s ease;
+  }
+  .draw-area[hidden]{display:none}
+  .number-inputs{display:flex;align-items:center;gap:10px}
+  .number-inputs[hidden]{display:none}
+  .number-inputs input{
+    width:122px;padding:10px 14px;
+    border:1px solid var(--line);border-radius:10px;
+    background:#fffdf8;color:var(--ink);
+    font-family:inherit;font-size:15px;text-align:center;outline:none;
+    transition:border-color .18s ease,box-shadow .18s ease;
+  }
+  .number-inputs input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(138,109,59,.1)}
+  .number-inputs input::placeholder{color:#b3a790;letter-spacing:.2em}
+  .num-dot{color:#b3a790;font-size:14px}
+
+  .btn{
+    padding:10px 21px;
+    border:1px solid #b9a98d;
+    border-radius:999px;
+    background:transparent;
+    color:var(--ink);
+    font-family:inherit;
+    font-size:15px;
+    letter-spacing:.07em;
+    cursor:pointer;
+    transition:transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+  }
+  .btn:hover{transform:translateY(-1px);border-color:var(--ink)}
+  .btn:active{transform:translateY(0)}
+  .btn.primary{
+    background:var(--ink);border-color:var(--ink);color:#fbf7ee;
+    box-shadow:0 6px 16px rgba(36,31,26,.18);
+  }
+  .btn.primary:hover{background:#3a332b}
+  .btn.tiny{padding:6px 14px;font-size:12.5px}
+  .btn.small{padding:8px 17px;font-size:13.5px}
+  .btn.draw{
+    padding:13px 50px;
+    border-color:var(--red);background:var(--red);color:#fdf8ee;
+    font-size:17px;letter-spacing:.4em;text-indent:.4em;
+    box-shadow:0 10px 24px rgba(156,43,43,.24);
+  }
+  .btn.draw:hover{background:var(--red-dark);border-color:var(--red-dark);box-shadow:0 12px 28px rgba(156,43,43,.3)}
+  .btn.draw:disabled{opacity:.6;cursor:not-allowed;box-shadow:none}
+  .btn:focus-visible,.mode-card:focus-visible,.auth-tab:focus-visible{
+    outline:2px solid var(--gold);outline-offset:2px;
+  }
+
+  .hint{margin:16px 0 0;text-align:center;font-size:12.5px;line-height:1.7;letter-spacing:.03em;color:#8b8172}
+  .hint.warn{color:var(--red)}
+
+  .empty{
+    margin-top:24px;padding:48px 20px;
+    border:1px dashed #ddd0b8;border-radius:18px;
+    background:rgba(251,247,238,.55);
+    text-align:center;color:#9a8f7c;
+    overflow:hidden;
+  }
+  .empty .symbols{
+    display:block;
+    font-size:clamp(22px,6vw,40px);
+    letter-spacing:clamp(2px,2vw,16px);
+    line-height:1.2;
+    white-space:nowrap;
+    opacity:.24;
+    margin-left:0;
+  }
+  .empty p{margin:12px 0 0;font-size:14px;letter-spacing:.14em}
+
+  .result{
+    margin-top:26px;padding:28px 30px;
+    border:1px solid var(--line);border-radius:18px;
+    background:var(--paper-2);
+    box-shadow:0 18px 50px rgba(70,50,20,.08);
+    animation:rise .45s ease both;
+  }
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .result-main{display:grid;grid-template-columns:230px 1fr;gap:30px;align-items:center}
+  .hex-block{text-align:center}
+  .block-label{margin-bottom:14px;font-size:12px;letter-spacing:.3em;color:#9a8f7c}
+  .hex{display:inline-flex;flex-direction:column;gap:9px}
+  .hex-line{display:flex;align-items:center;gap:16px;animation:lineIn .34s ease both}
+  @keyframes lineIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .hex .bars{display:flex;gap:12px;width:170px}
+  .bar{display:block;flex:1;height:11px;border-radius:1px;background:var(--ink)}
+  .hex-line.moving .bar{background:var(--red)}
+  .mv-mark{width:15px;font-size:15px;text-align:center;color:var(--red)}
+  .hex-sub{margin-top:15px;font-size:12.5px;letter-spacing:.12em;color:var(--ink-soft)}
+
+  .eyebrow{margin-bottom:5px;font-size:12px;letter-spacing:.2em;color:#9a8f7c}
+  .result-copy h2{margin:0;font-size:clamp(27px,4vw,38px);font-weight:600;letter-spacing:.12em}
+  .gua-meaning{margin:8px 0 14px;font-size:15px;letter-spacing:.1em;color:var(--ink-soft)}
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px}
+  .tag{
+    padding:4px 12px;border:1px solid #d8cbb3;border-radius:999px;
+    background:#faf5ea;color:#6d6353;font-size:12.5px;letter-spacing:.05em;
+  }
+  .moving-line{
+    margin-top:16px;padding-left:14px;border-left:2px solid var(--red);
+    color:#6a4a3a;font-size:14px;letter-spacing:.04em;
+  }
+  .moving-line b{color:var(--red);letter-spacing:.1em}
+  .result-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px}
+  .action-note{font-size:12px;letter-spacing:.02em;color:#9a8f7c}
+
+  .ai-panel{margin-top:24px;padding-top:22px;border-top:1px dashed #ddd0b8}
+  .ai-panel[hidden]{display:none}
+  .ai-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .ai-title{font-size:13px;letter-spacing:.22em;color:#8a7c66}
+  .ai-tag{
+    margin-left:6px;padding:1px 8px;border:1px solid #e0d4bd;border-radius:999px;
+    font-size:10.5px;letter-spacing:.06em;color:#a89b85;
+  }
+  .ai-state{font-size:11.5px;letter-spacing:.02em;color:#a89b85}
+  .ai-output{
+    min-height:92px;padding:16px 18px;
+    border:1px solid #e0d4bd;border-radius:12px;
+    background:#faf5e9;
+    font-size:14px;line-height:1.95;color:#4f463a;
+    white-space:normal;word-break:break-word;
+  }
+  .ai-output:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  .ai-output.loading{color:#8b8172}
+  .ai-output.error{color:var(--red);background:#fdf1f1;border-color:#e7c7c7}
+  .ai-output p{margin:0 0 10px}
+  .ai-output p:last-child{margin-bottom:0}
+  .ai-output h1,.ai-output h2,.ai-output h3,
+  .ai-output h4,.ai-output h5,.ai-output h6{
+    margin:16px 0 8px;font-weight:600;letter-spacing:.04em;color:var(--ink);
+  }
+  .ai-output h1{font-size:19px}
+  .ai-output h2{font-size:17px}
+  .ai-output h3,.ai-output h4,.ai-output h5,.ai-output h6{font-size:15px}
+  .ai-output h1:first-child,.ai-output h2:first-child,.ai-output h3:first-child{margin-top:0}
+  .ai-output ul,.ai-output ol{margin:0 0 10px;padding-left:22px}
+  .ai-output li{margin:3px 0}
+  .ai-output strong{font-weight:600;color:var(--ink)}
+  .ai-output em{font-style:italic;color:#5d4a33}
+  .ai-output del{color:#9a8f7c}
+  .ai-output a{color:var(--red);text-decoration:underline;word-break:break-all}
+  .ai-output code{
+    padding:1px 5px;border-radius:4px;background:#efe5d3;
+    font-family:Consolas,"Courier New",monospace;font-size:12.5px;color:#7e2020;
+  }
+  .ai-output pre.md-code{
+    margin:0 0 12px;padding:12px 14px;border:1px solid #3b342c;border-radius:8px;
+    background:#2d2822;color:#e8ddca;overflow-x:auto;white-space:pre;
+    font-family:Consolas,"Courier New",monospace;font-size:12.5px;line-height:1.7;
+  }
+  .ai-output pre.md-code code{background:none;padding:0;color:inherit;font-size:inherit}
+  .ai-output blockquote{
+    margin:0 0 12px;padding:6px 0 6px 12px;
+    border-left:3px solid #d8cbb3;color:#6d6353;
+  }
+  .ai-output blockquote p:last-child{margin-bottom:0}
+  .ai-output hr{border:0;border-top:1px dashed #ddd0b8;margin:14px 0}
+  .ai-output .md-table-wrap{overflow-x:auto;margin:0 0 12px}
+  .ai-output table{border-collapse:collapse;width:100%;font-size:13px}
+  .ai-output th,.ai-output td{
+    padding:6px 10px;border:1px solid #e0d4bd;
+    text-align:left;vertical-align:top;white-space:normal;word-break:break-word;
+  }
+  .ai-output th{background:#f1e8d6;font-weight:600;color:#5d5448}
+
+  .derived{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:14px;
+    margin-top:26px;padding-top:24px;border-top:1px dashed #ddd0b8;
+  }
+  .derived-card{padding:14px 12px;border:1px solid #e3d8c3;border-radius:12px;background:#faf5e9;text-align:center}
+  .dc-head{display:flex;align-items:baseline;justify-content:center;gap:8px;font-size:13px;letter-spacing:.14em;color:#6d6353}
+  .dc-head em{font-style:normal;font-size:11.5px;letter-spacing:.04em;color:#a89b85}
+  .mini-hex{display:flex;flex-direction:column;gap:5px;width:76px;margin:12px auto}
+  .mini-hex .hex-line{gap:0;animation:none}
+  .mini-hex .bars{display:flex;gap:6px;width:76px}
+  .mini-hex .bar{height:6px}
+  .dc-name{font-size:15px;letter-spacing:.08em}
+
+  .tiyong{
+    margin-top:22px;padding:20px 22px;
+    border:1px solid #e0d4bd;border-radius:14px;
+    background:linear-gradient(135deg,#f6efe1,#fbf7ee);
+  }
+  .ty-title{margin-bottom:14px;font-size:13px;letter-spacing:.22em;color:#8a7c66}
+  .ty-grid{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px}
+  .ty-card{
+    flex:1;min-width:145px;display:flex;align-items:baseline;gap:10px;
+    padding:12px 16px;border:1px solid #e2d6c1;border-radius:10px;background:#fffdf8;
+  }
+  .ty-card.ti{border-left:3px solid var(--ink)}
+  .ty-card.yong{border-left:3px solid var(--red)}
+  .ty-role{font-size:11px;letter-spacing:.2em;color:#a2957f}
+  .ty-card strong{font-size:22px;font-weight:600;letter-spacing:.1em}
+  .ty-wx{font-size:12.5px;color:#7d715f}
+  .ty-rel{align-self:center;padding:6px 13px;border-radius:999px;background:#f1e8d6;font-size:13.5px;letter-spacing:.1em;white-space:nowrap}
+  .ty-rel.good{color:var(--jade)}
+  .ty-rel.mid{color:var(--gold)}
+  .ty-rel.bad{color:var(--red)}
+  .ty-text{margin:14px 0 0;font-size:14.5px;color:#4f463a}
+  .ty-sub{margin:7px 0 0;font-size:13px;line-height:1.8;color:#7d715f}
+  .ty-sub b{color:#5d4a33;font-weight:600}
+  .ty-note{margin:10px 0 0;font-size:13px;line-height:1.8;color:#8b8172}
+
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+
+  .toast{
+    position:fixed;left:50%;bottom:30px;z-index:20;
+    max-width:calc(100vw - 40px);
+    padding:10px 20px;border-radius:18px;
+    background:rgba(36,31,26,.93);color:#fbf7ee;
+    font-size:13.5px;letter-spacing:.06em;text-align:center;
+    opacity:0;pointer-events:none;transform:translate(-50%,12px);
+    transition:opacity .25s ease,transform .25s ease;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .auth-overlay{
+    position:fixed;inset:0;z-index:50;
+    display:flex;align-items:center;justify-content:center;
+    padding:20px;background:rgba(30,25,20,.4);
+    backdrop-filter:blur(3px);
+  }
+  .auth-overlay[hidden]{display:none}
+  .auth-modal{
+    position:relative;
+    width:min(420px,100%);max-height:calc(100vh - 40px);overflow:auto;
+    padding:28px 28px 24px;
+    border:1px solid var(--line);border-radius:18px;
+    background:var(--paper-2);
+    box-shadow:0 24px 70px rgba(50,35,15,.28);
+    animation:rise .3s ease both;
+  }
+  .auth-modal h2{margin:0;font-size:21px;font-weight:600;letter-spacing:.12em}
+  .auth-sub{margin:5px 0 0;font-size:12px;letter-spacing:.03em;color:#9a8f7c}
+  .auth-close{
+    position:absolute;top:10px;right:12px;
+    width:32px;height:32px;border:1px solid transparent;border-radius:50%;
+    background:none;color:#8b8172;font-family:inherit;font-size:22px;line-height:1;cursor:pointer;
+  }
+  .auth-close:hover{background:#f1e8d6;color:var(--ink)}
+  .auth-tabs{display:flex;margin:16px 0 18px;border-bottom:1px solid var(--line)}
+  .auth-tab{
+    flex:1;padding:9px 6px;
+    border:0;border-bottom:2px solid transparent;background:none;
+    font-family:inherit;font-size:14px;letter-spacing:.08em;color:#8b8172;cursor:pointer;
+  }
+  .auth-tab.active{color:var(--ink);border-bottom-color:var(--red)}
+  .auth-form{display:flex;flex-direction:column;gap:10px}
+  .auth-form[hidden]{display:none}
+  .auth-form label{display:flex;flex-direction:column;gap:5px;font-size:13px;letter-spacing:.08em;color:#6d6353}
+  .auth-form input{
+    padding:10px 13px;border:1px solid var(--line);border-radius:10px;
+    background:#fffdf8;color:var(--ink);
+    font-family:inherit;font-size:14px;outline:none;
+  }
+  .auth-form input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(138,109,59,.1)}
+  .field-hint{margin:-3px 0 1px;font-size:11.5px;line-height:1.6;color:#a89b85}
+  .form-msg{min-height:18px;margin:1px 0;font-size:12.5px;color:var(--red)}
+  .form-msg.ok{color:var(--jade)}
+  .auth-submit{width:100%;margin-top:2px}
+
+  footer{margin-top:50px;text-align:center;font-size:12px;letter-spacing:.05em;color:#a39784}
+
+  @media (max-width:760px){
+    .wrap{padding:28px 16px 52px}
+    .site-header{justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:24px}
+    .account-bar{width:100%;justify-content:flex-end}
+    .seal{width:50px;height:50px;border-radius:12px;font-size:27px}
+    .cast-panel{padding:20px 16px 18px}
+    .cast-head{margin-bottom:14px}
+    .mode-grid{grid-template-columns:1fr;gap:9px}
+    .mode-card{padding:12px 14px}
+    .mode-desc{white-space:normal}
+    .result{padding:22px 18px}
+    .result-main{grid-template-columns:1fr;gap:22px}
+    .derived{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:560px){
+    .header-clock{display:none}
+    .account-bar{gap:8px}
+    .user-name{max-width:96px}
+    .question-row{flex-direction:column;align-items:stretch;gap:6px}
+    .number-inputs{width:100%;justify-content:center}
+    .number-inputs input{flex:1;width:auto;min-width:0}
+    .btn.draw{width:100%;padding:13px 0}
+  }
+  @media (max-width:430px){
+    .ty-rel{padding:4px 10px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="site-header">
+    <div class="brand">
+      <div class="seal" aria-hidden="true">枢</div>
+      <div>
+        <h1>天枢</h1>
+        <p class="sub">北斗之枢 · 静心起卦</p>
+      </div>
+    </div>
+    <div class="account-bar">
+      <span class="header-clock" id="headerClock" aria-label="北京时间"></span>
+      <button id="btnAuth" class="btn tiny" type="button">登录 / 注册</button>
+      <div class="user-chip" id="userChip" hidden>
+        <a class="user-trigger" id="btnAccount" href="/center" title="进入个人中心">
+          <span class="user-dot" aria-hidden="true"></span>
+          <span class="user-name" id="userName"></span>
+          <span class="user-caret" aria-hidden="true">›</span>
+        </a>
+        <button id="btnLogout" class="link-btn" type="button">退出</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="cast-panel">
+    <div class="cast-head">
+      <span class="cast-title">起 卦</span>
+      <span class="cast-sub">择一方式 · 静心抽取</span>
+    </div>
+
+    <div class="mode-grid" role="radiogroup" aria-label="起卦方式">
+      <button class="mode-card" id="modeRandom" data-mode="random" type="button" role="radio" aria-checked="false">
+        <span class="mode-index" aria-hidden="true">壹</span>
+        <span class="mode-text">
+          <span class="mode-name">随机抽卦</span>
+          <span class="mode-desc">六十四卦等概率 · 单动爻</span>
+        </span>
+      </button>
+      <button class="mode-card" id="modeCoin" data-mode="coin" type="button" role="radio" aria-checked="false">
+        <span class="mode-index" aria-hidden="true">贰</span>
+        <span class="mode-text">
+          <span class="mode-name">铜钱摇卦</span>
+          <span class="mode-desc">三枚六掷 · 传统概率</span>
+        </span>
+      </button>
+      <button class="mode-card" id="modeNumber" data-mode="number" type="button" role="radio" aria-checked="false">
+        <span class="mode-index" aria-hidden="true">叁</span>
+        <span class="mode-text">
+          <span class="mode-name">数字问卦</span>
+          <span class="mode-desc">两数定卦 · 和数定爻</span>
+        </span>
+      </button>
+    </div>
+
+    <div class="question-row">
+      <label for="questionInput">所问之事</label>
+      <input id="questionInput" type="text" placeholder="选填，如：这次换工作是否顺利？">
+    </div>
+
+    <div class="draw-area" id="drawArea" hidden>
+      <div class="number-inputs" id="numberInputs" hidden>
+        <input id="numA" type="number" min="1" step="1" inputmode="numeric" placeholder="数一" aria-label="第一个数字">
+        <span class="num-dot" aria-hidden="true">·</span>
+        <input id="numB" type="number" min="1" step="1" inputmode="numeric" placeholder="数二" aria-label="第二个数字">
+      </div>
+      <button id="btnDraw" class="btn draw" type="button">抽 取</button>
+    </div>
+
+    <p class="hint" id="castHint">静心默念所问之事，先选择一种起卦方式。</p>
+  </section>
+
+  <section class="empty" id="empty">
+    <div class="symbols" aria-hidden="true">☰☱☲☳☴☵☶☷</div>
+    <p>心诚则灵 · 择法起卦</p>
+  </section>
+
+  <section class="result" id="result" hidden>
+    <div class="result-main">
+      <div class="hex-block">
+        <div class="block-label">本 卦</div>
+        <div class="hex" id="benHex"></div>
+        <div class="hex-sub" id="benSub"></div>
+      </div>
+      <div class="result-copy">
+        <div class="eyebrow" id="castModeLabel"></div>
+        <h2 id="benName"></h2>
+        <p class="gua-meaning" id="benMeaning"></p>
+        <div class="meta-row">
+          <span class="tag" id="upperTag"></span>
+          <span class="tag" id="lowerTag"></span>
+        </div>
+        <div class="moving-line" id="movingLine"></div>
+        <div class="result-actions">
+          <button id="btnAi" class="btn primary small" type="button">AI 解卦</button>
+          <button id="btnPrompt" class="btn small" type="button">复制 AI 解析资料</button>
+          <span class="action-note" id="aiQuotaNote">登录后可使用 AI 解卦</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="ai-panel" id="aiPanel" hidden>
+      <div class="ai-head">
+        <span class="ai-title">AI 解 卦<span class="ai-tag">只读 · 本次回答</span></span>
+        <span class="ai-state" id="aiState"></span>
+      </div>
+      <div class="ai-output" id="aiOutput" role="status" aria-live="polite" aria-readonly="true" tabindex="0"></div>
+    </section>
+
+    <div class="derived" id="derived"></div>
+    <div class="tiyong" id="tiyong"></div>
+  </section>
+
+  <footer>天枢 · 仅供传统文化学习与参考，不作决策依据。</footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="auth-overlay" id="authOverlay" hidden>
+  <div class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <button id="btnCloseAuth" class="auth-close" type="button" aria-label="关闭账户窗口">×</button>
+    <h2 id="authTitle">登录 / 注册</h2>
+    <p class="auth-sub" id="authSub">账户独立存储于本机服务 · 密码加密保存</p>
+
+    <div class="auth-tabs" role="tablist">
+      <button class="auth-tab active" data-auth-tab="login" type="button" role="tab">登录</button>
+      <button class="auth-tab" data-auth-tab="register" type="button" role="tab">注册</button>
+    </div>
+
+    <form id="loginForm" class="auth-form" novalidate>
+      <label for="loginUsername">用户名
+        <input id="loginUsername" name="username" type="text" autocomplete="username" maxlength="20" placeholder="请输入用户名">
+      </label>
+      <label for="loginPassword">密码
+        <input id="loginPassword" name="password" type="password" autocomplete="current-password" maxlength="32" placeholder="请输入密码">
+      </label>
+      <p class="form-msg" id="loginMsg" role="status" aria-live="polite"></p>
+      <button class="btn primary auth-submit" type="submit">登录</button>
+    </form>
+
+    <form id="registerForm" class="auth-form" hidden novalidate>
+      <label for="regUsername">用户名
+        <input id="regUsername" name="username" type="text" autocomplete="username" maxlength="20" placeholder="4–20 位，字母开头">
+      </label>
+      <p class="field-hint">仅限字母、数字、下划线，字母开头，不区分大小写。</p>
+      <label for="regPassword">密码
+        <input id="regPassword" name="password" type="password" autocomplete="new-password" maxlength="32" placeholder="8–32 位">
+      </label>
+      <p class="field-hint">至少包含大写字母、小写字母和数字，不能有空格。</p>
+      <label for="regPassword2">确认密码
+        <input id="regPassword2" name="password2" type="password" autocomplete="new-password" maxlength="32" placeholder="再次输入密码">
+      </label>
+      <p class="form-msg" id="regMsg" role="status" aria-live="polite"></p>
+      <button class="btn primary auth-submit" type="submit">创建账户</button>
+    </form>
+  </div>
+</div>
+
+<script>
+/* ---------- 基础数据 ---------- */
+const API_BASE = '/api';
+/* 服务端起卦：六十四卦、八卦与体用推导统一由 /api/v1/modules/tianshu/cast 提供。 */
+
+const CAST_MODES = {
+  random: {
+    label: '随机抽卦',
+    hint: '随机抽卦：64 卦 × 6 动爻，共 384 种结果等概率。点击「抽取」成卦。'
+  },
+  coin: {
+    label: '铜钱摇卦',
+    hint: '铜钱摇卦：三枚铜钱掷六次，自下而上成卦。点击「抽取」成卦。'
+  },
+  number: {
+    label: '数字问卦',
+    hint: '数字问卦：两数分别定上、下卦，两数之和定动爻。请输入两个正整数，再点击「抽取」。'
+  }
+};
+let lastCast = null;
+let lastRecordPromise = null;
+let castMode = null;
+let aiBusy = false;
+let aiAnsweredCast = null;
+let currentUser = null;
+
+/* ---------- 卦象渲染（只渲染服务端返回的数据） ---------- */
+function renderHex(bin, moving, showMark) {
+  let html = '';
+  for (let d = 0; d < 6; d++) {
+    const i = 5 - d;
+    const yang = bin[i] === '1';
+    const isMoving = moving.includes(i);
+    const bars = yang
+      ? '<i class="bar"></i>'
+      : '<i class="bar"></i><i class="bar"></i>';
+    html += '<div class="hex-line' + (isMoving ? ' moving' : '') + '" style="animation-delay:' + (d * 60) + 'ms">'
+      + '<span class="bars">' + bars + '</span>'
+      + (showMark ? '<span class="mv-mark">' + (isMoving ? (yang ? '○' : '×') : '') + '</span>' : '')
+      + '</div>';
+  }
+  return html;
+}
+
+function tiyongHTML(cast) {
+  const title = '<div class="ty-title">体 用 分 析</div>';
+  const data = cast.tiyongDetail;
+  if (!data) {
+    return title + '<div class="ty-note">六爻安静，无动爻。此局以本卦卦象与卦辞断之，不作体用。</div>';
+  }
+
+  const rel = data.relation || {};
+  let extra = '';
+  if (data.bian_yong && data.bian_relation) {
+    extra = '<p class="ty-sub">变卦参断：变用 <b>' + data.bian_yong.name + '（' + data.bian_yong.wx + '）</b> 对体 <b>'
+      + data.ti.name + '（' + data.ti.wx + '）</b>，为「' + data.bian_relation.label + '」——'
+      + data.bian_relation.text + '</p>';
+  }
+
+  const note = data.multi
+    ? '<p class="ty-note">多爻动（' + (cast.movingLines || []).length + ' 爻），通常以一动为正例；此处取最上一动爻所在经卦为用，仅供参考。</p>'
+    : '';
+
+  return title
+    + '<div class="ty-grid">'
+    +   '<div class="ty-card ti"><span class="ty-role">体</span><strong>' + data.ti.name + '</strong><span class="ty-wx">' + data.ti.wx + ' · ' + data.ti.dir + '</span></div>'
+    +   '<div class="ty-rel ' + (rel.tone || 'mid') + '">' + (rel.label || '') + '</div>'
+    +   '<div class="ty-card yong"><span class="ty-role">用</span><strong>' + data.yong.name + '</strong><span class="ty-wx">' + data.yong.wx + ' · ' + data.yong.dir + '</span></div>'
+    + '</div>'
+    + '<p class="ty-text">' + (rel.text || '') + '</p>'
+    + extra
+    + note;
+}
+
+/* ---------- 服务端起卦与渲染 ---------- */
+let castBusy = false;
+
+function renderCast(payload) {
+  const question = document.getElementById('questionInput').value.trim();
+  const movingLines = payload.moving || [];
+  const cast = Object.assign({}, payload, {
+    modeLabel: payload.mode,
+    question,
+    benBin: payload.ben.bin,
+    moving: movingLines.map(item => item.index),
+    movingLines,
+    orderNo: payload.ben.order_no,
+    huBin: payload.hu.bin,
+    bianBin: payload.bian.bin,
+    cuoBin: payload.cuo.bin,
+    zongBin: payload.zong.bin,
+    tiyongDetail: payload.tiyong_detail,
+    linesText: payload.lines_text,
+    movingText: payload.moving_text,
+    recordId: payload.record_id || 0
+  });
+  lastCast = cast;
+  lastRecordPromise = Promise.resolve(cast.recordId || null);
+
+  document.getElementById('empty').hidden = true;
+  document.getElementById('result').hidden = false;
+
+  document.getElementById('castModeLabel').textContent = cast.modeLabel;
+  document.getElementById('benName').textContent = cast.ben.name;
+  document.getElementById('benMeaning').textContent = cast.ben.meaning;
+  document.getElementById('upperTag').textContent = '上卦 ' + cast.upper.symbol + ' ' + cast.upper.name + ' · ' + cast.upper.wx;
+  document.getElementById('lowerTag').textContent = '下卦 ' + cast.lower.symbol + ' ' + cast.lower.name + ' · ' + cast.lower.wx;
+  document.getElementById('benSub').textContent = cast.upper.name + '上 ' + cast.lower.name + '下 · 第 ' + cast.orderNo + ' 卦';
+
+  const benHex = document.getElementById('benHex');
+  benHex.innerHTML = renderHex(cast.benBin, cast.moving, true);
+  benHex.setAttribute('aria-label', '本卦 ' + cast.ben.name);
+
+  const yao = movingLines.map(item => item.name);
+  document.getElementById('movingLine').innerHTML = yao.length
+    ? '动爻：<b>' + yao.join('、') + '</b>　' + (yao.length > 1 ? '共 ' + yao.length + ' 爻动' : '单爻动')
+    : '六爻安静 · 无动爻';
+
+  log('INFO', '起卦', cast.modeLabel + ' → ' + cast.ben.name,
+    '第 ' + cast.orderNo + ' 卦 · ' + cast.upper.name + '上' + cast.lower.name + '下 · 动爻：' + (yao.length ? yao.join('、') : '无'));
+
+  const cards = [
+    { label:'互卦', note:'过程 · 内在', bin:cast.hu.bin, name:cast.hu.name },
+    { label:'变卦', note: yao.length ? '结果 · 走向' : '无动爻', bin:cast.bian.bin, name:cast.bian.name },
+    { label:'错卦', note:'反面 · 对境', bin:cast.cuo.bin, name:cast.cuo.name },
+    { label:'综卦', note:'换位 · 他观', bin:cast.zong.bin, name:cast.zong.name }
+  ];
+  document.getElementById('derived').innerHTML = cards.map(c =>
+    '<div class="derived-card">'
+      + '<div class="dc-head"><span>' + c.label + '</span><em>' + c.note + '</em></div>'
+      + '<div class="mini-hex">' + renderHex(c.bin, [], false) + '</div>'
+      + '<div class="dc-name">' + c.name + '</div>'
+    + '</div>'
+  ).join('');
+
+  document.getElementById('tiyong').innerHTML = tiyongHTML(cast);
+  resetAiPanel();
+}
+
+async function requestCast(mode, numbers) {
+  if (castBusy) return;
+  castBusy = true;
+  const button = document.getElementById('btnDraw');
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.textContent = '起卦中…';
+  try {
+    const question = document.getElementById('questionInput').value.trim();
+    const res = await fetch(API_BASE + '/v1/modules/tianshu/cast', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, question, numbers, save: true })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      setAuthUser(null);
+      showToast('登录已失效，请重新登录');
+      return;
+    }
+    if (!res.ok || !data.ok || !data.cast) {
+      throw new Error(data.error || ('起卦失败 ' + res.status));
+    }
+    renderCast(data.cast);
+  } catch (err) {
+    const message = (err && err.message) || '起卦失败，请稍后重试';
+    showToast(message);
+    log('WARN', '起卦', '服务端起卦失败', message);
+  } finally {
+    castBusy = false;
+    button.disabled = false;
+    button.textContent = originalText;
+  }
+}
+
+async function numberCast() {
+  const hint = document.getElementById('castHint');
+  const a = Number(document.getElementById('numA').value);
+  const b = Number(document.getElementById('numB').value);
+
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b < 1) {
+    hint.textContent = '数字问卦请输入两个正整数。';
+    hint.classList.add('warn');
+    log('WARN', '数字问卦', '输入无效：需要两个正整数',
+      '数一：' + (document.getElementById('numA').value || '空') + '；数二：' + (document.getElementById('numB').value || '空'));
+    return;
+  }
+
+  hint.textContent = CAST_MODES.number.hint;
+  hint.classList.remove('warn');
+  await requestCast('number', [a, b]);
+}
+
+/* ---------- 选择方式后再抽取 ---------- */
+function selectMode(mode) {
+  const meta = CAST_MODES[mode];
+  if (!meta) return;
+
+  castMode = mode;
+  document.querySelectorAll('.mode-card').forEach(card => {
+    const active = card.dataset.mode === mode;
+    card.classList.toggle('active', active);
+    card.setAttribute('aria-checked', active ? 'true' : 'false');
+  });
+
+  document.getElementById('drawArea').hidden = false;
+  document.getElementById('numberInputs').hidden = mode !== 'number';
+
+  const hint = document.getElementById('castHint');
+  hint.textContent = meta.hint;
+  hint.classList.remove('warn');
+
+  log('INFO', '起卦', '已选择：' + meta.label,
+    mode === 'number' ? '待输入数字后点击「抽取」' : '待点击「抽取」');
+}
+
+async function drawCast() {
+  if (castBusy) return;
+  if (!castMode) {
+    showToast('请先选择一种起卦方式');
+    return;
+  }
+  if (castMode === 'random') return requestCast('random');
+  if (castMode === 'coin') return requestCast('coin');
+  return numberCast();
+}
+
+/* ---------- 复制给大模型的解析资料 ---------- */
+const DEFAULT_PROMPT_TEMPLATE = `你是一位精通《周易》与卦象分析的易学研究者。请依据以下起卦资料，为我解析此卦。
+
+【起卦时间】{time}
+【起卦方式】{mode}
+【所问之事】{question}
+
+【本卦】{ben_name}（第 {order_no} 卦，{upper_name}上{lower_name}下）
+【卦意】{ben_meaning}
+【卦象编码】{ben_bin}（自下而上，1=阳，0=阴）
+【上卦】{upper_info}
+【下卦】{lower_info}
+【六爻】自下而上：{lines}
+【动爻】{moving}
+【互卦】{hu_name}（过程 · 内在）
+【变卦】{bian_name}（结果 · 走向）
+【错卦】{cuo_name}（反面 · 对境）
+【综卦】{zong_name}（换位 · 他观）
+【体用】{tiyong}
+
+【解析要求】
+1. 先解释本卦卦象与卦意，说明上下卦组合的含义。
+2. 重点分析动爻的爻位、阴阳与变化。
+3. 以体用生克为主线，参看互卦（过程）、变卦（结果）、错卦与综卦（反面与换位视角）。
+4. 结合五行旺衰与卦象类象，但不要堆砌术语。
+5. 结论明确，给出可执行的建议；若信息不足，请说明假设。
+6. 用简体中文分点作答，控制在 800 字以内。
+7. 结尾注明“仅供传统文化参考”。`;
+
+let promptTemplateCache = null;
+
+function applyPromptTemplate(template, values) {
+  return template.replace(/\{([a-z_]+)\}/g, (match, key) =>
+    Object.prototype.hasOwnProperty.call(values, key) ? values[key] : match
+  );
+}
+
+function promptValues(cast, question) {
+  return {
+    time: cast.time,
+    mode: cast.modeLabel,
+    question: question || '（未填写，作总体运势解读）',
+    ben_name: cast.ben.name,
+    order_no: String(cast.orderNo),
+    upper_name: cast.upper.name,
+    lower_name: cast.lower.name,
+    ben_meaning: cast.ben.meaning,
+    ben_bin: cast.benBin,
+    upper_info: cast.upper.name + '（' + cast.upper.wx + '，' + cast.upper.dir + '，' + cast.upper.image + '）：' + cast.upper.keys,
+    lower_info: cast.lower.name + '（' + cast.lower.wx + '，' + cast.lower.dir + '，' + cast.lower.image + '）：' + cast.lower.keys,
+    lines: cast.linesText || '',
+    moving: cast.movingText || '无动爻',
+    hu_name: cast.hu.name,
+    bian_name: cast.bian.name,
+    cuo_name: cast.cuo.name,
+    zong_name: cast.zong.name,
+    tiyong: cast.tiyong || ''
+  };
+}
+
+function buildPrompt(cast, question, template) {
+  return applyPromptTemplate(template || DEFAULT_PROMPT_TEMPLATE, promptValues(cast, question));
+}
+
+async function getPromptTemplate() {
+  try {
+    const res = await fetch(API_BASE + '/prompt-template', { cache: 'no-store' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok && typeof data.template === 'string' && data.template.trim()) {
+      promptTemplateCache = data.template;
+      return data.template;
+    }
+  } catch (e) {}
+  return promptTemplateCache || DEFAULT_PROMPT_TEMPLATE;
+}
+
+let toastTimer = null;
+function showToast(message) {
+  const el = document.getElementById('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+async function copyPrompt() {
+  if (!lastCast) return;
+  const question = document.getElementById('questionInput').value.trim();
+  const template = await getPromptTemplate();
+  const text = buildPrompt(lastCast, question, template);
+  let copied = false;
+  let method = '';
+
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+      method = 'Clipboard API';
+    }
+  } catch (e) {
+    copied = false;
+  }
+
+  if (!copied) {
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.left = '-9999px';
+      area.style.top = '0';
+      document.body.appendChild(area);
+      area.select();
+      area.setSelectionRange(0, area.value.length);
+      copied = document.execCommand('copy');
+      if (copied) method = 'execCommand 回退';
+      area.remove();
+    } catch (e) {
+      copied = false;
+    }
+  }
+
+  showToast(copied ? '已复制：卦象资料 + AI 解析提示词' : '复制失败，请允许剪贴板权限后重试');
+
+  if (copied) {
+    log('INFO', '复制资料', '已复制卦象资料与 AI 提示词',
+      '方式：' + method + ' · 起卦：' + lastCast.modeLabel + ' · 所问：' + (question ? '已填写（' + question.length + ' 字）' : '未填写'));
+  } else {
+    log('ERROR', '复制资料', '复制失败，请检查剪贴板权限', '起卦：' + lastCast.modeLabel);
+  }
+}
+
+/* ---------- AI 解卦 ---------- */
+function resetAiPanel() {
+  aiBusy = false;
+  aiAnsweredCast = null;
+  const panel = document.getElementById('aiPanel');
+  const output = document.getElementById('aiOutput');
+  const state = document.getElementById('aiState');
+  const button = document.getElementById('btnAi');
+  if (!panel) return;
+  panel.hidden = true;
+  output.textContent = '';
+  output.classList.remove('loading', 'error');
+  state.textContent = '';
+  button.disabled = false;
+  button.textContent = 'AI 解卦';
+}
+
+async function refreshAiQuota() {
+  const note = document.getElementById('aiQuotaNote');
+  if (!note) return;
+  if (!currentUser) {
+    note.textContent = '登录后可使用 AI 解卦';
+    return;
+  }
+  try {
+    const res = await fetch(API_BASE + '/ai/divination/quota', { cache: 'no-store' });
+    if (res.status === 401) {
+      note.textContent = '登录后可使用 AI 解卦';
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error('bad response');
+    note.textContent = data.configured
+      ? '今日剩余 ' + data.remaining + ' / ' + data.daily_limit + ' 次 · 每次独立问答'
+      : 'AI 解卦暂未开放（管理员未配置模型）';
+  } catch (e) {
+    note.textContent = 'AI 解卦状态未知';
+  }
+}
+
+/* ---------- AI 回答的 Markdown 渲染：先转义，再生成受限 HTML ---------- */
+function escapeHtml(text) {
+  return String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[ch]);
+}
+
+function mdInline(text) {
+  return String(text).split(/(`[^`\n]+`)/g).map(part => {
+    if (/^`[^`\n]+`$/.test(part)) return '<code>' + part.slice(1, -1) + '</code>';
+    let html = part;
+    html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    html = html.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+    html = html.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    html = html.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+    html = html.replace(/(^|[^_\w])_([^_\n]+)_(?!_)/g, '$1<em>$2</em>');
+    return html;
+  }).join('');
+}
+
+function splitTableRow(line) {
+  let text = line.trim();
+  if (text.startsWith('|')) text = text.slice(1);
+  if (text.endsWith('|')) text = text.slice(0, -1);
+  return text.split('|').map(cell => cell.trim());
+}
+
+function renderMarkdown(source) {
+  const lines = escapeHtml(source).replace(/\r\n?/g, '\n').split('\n');
+  let html = '';
+  let paragraph = [];
+  let listTag = '';
+  let inCode = false;
+  let codeLines = [];
+
+  function flushParagraph() {
+    if (!paragraph.length) return;
+    html += '<p>' + mdInline(paragraph.join('\n')).replace(/\n/g, '<br>') + '</p>';
+    paragraph = [];
+  }
+  function closeList() {
+    if (!listTag) return;
+    html += '</' + listTag + '>';
+    listTag = '';
+  }
+  function flushBlocks() {
+    flushParagraph();
+    closeList();
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (/^```/.test(trimmed)) {
+      if (inCode) {
+        html += '<pre class="md-code"><code>' + codeLines.join('\n') + '</code></pre>';
+        inCode = false;
+        codeLines = [];
+      } else {
+        flushBlocks();
+        inCode = true;
+        codeLines = [];
+      }
+      continue;
+    }
+    if (inCode) {
+      codeLines.push(line);
+      continue;
+    }
+    if (!trimmed) {
+      flushBlocks();
+      continue;
+    }
+
+    const heading = /^(#{1,6})\s+(.*)$/.exec(trimmed);
+    if (heading) {
+      flushBlocks();
+      const level = heading[1].length;
+      html += '<h' + level + '>' + mdInline(heading[2].trim()) + '</h' + level + '>';
+      continue;
+    }
+
+    if (/^([-*_])\s*\1\s*\1(\s*\1)*$/.test(trimmed)) {
+      flushBlocks();
+      html += '<hr>';
+      continue;
+    }
+
+    const headerCells = trimmed.includes('|') ? splitTableRow(trimmed) : [];
+    const sepCells = i + 1 < lines.length ? splitTableRow(lines[i + 1]) : [];
+    if (
+      headerCells.length > 0
+      && sepCells.length === headerCells.length
+      && sepCells.every(cell => /^:?-{3,}:?$/.test(cell.replace(/\s/g, '')))
+    ) {
+      flushBlocks();
+      const aligns = sepCells.map(cell => {
+        const value = cell.replace(/\s/g, '');
+        if (value.startsWith(':') && value.endsWith(':')) return 'center';
+        if (value.endsWith(':')) return 'right';
+        return '';
+      });
+      let table = '<div class="md-table-wrap"><table><thead><tr>';
+      headerCells.forEach((cell, index) => {
+        table += '<th' + (aligns[index] ? ' style="text-align:' + aligns[index] + '"' : '') + '>'
+          + mdInline(cell) + '</th>';
+      });
+      table += '</tr></thead><tbody>';
+      i += 2;
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+        const cells = splitTableRow(lines[i]);
+        table += '<tr>';
+        headerCells.forEach((_, index) => {
+          table += '<td' + (aligns[index] ? ' style="text-align:' + aligns[index] + '"' : '') + '>'
+            + mdInline(cells[index] || '') + '</td>';
+        });
+        table += '</tr>';
+        i++;
+      }
+      i -= 1;
+      table += '</tbody></table></div>';
+      html += table;
+      continue;
+    }
+
+    if (/^>\s?/.test(trimmed)) {
+      flushParagraph();
+      closeList();
+      const quote = [];
+      while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+        quote.push(lines[i].trim().replace(/^>\s?/, ''));
+        i++;
+      }
+      i -= 1;
+      html += '<blockquote>' + mdInline(quote.join('\n')).replace(/\n/g, '<br>') + '</blockquote>';
+      continue;
+    }
+
+    const ordered = /^(\d+)[.)]\s+(.*)$/.exec(trimmed);
+    const bullet = /^[-*+]\s+(.*)$/.exec(trimmed);
+    if (ordered || bullet) {
+      flushParagraph();
+      const tag = ordered ? 'ol' : 'ul';
+      if (listTag !== tag) {
+        closeList();
+        listTag = tag;
+        html += '<' + tag + '>';
+      }
+      html += '<li>' + mdInline(ordered ? ordered[2] : bullet[1]) + '</li>';
+      continue;
+    }
+
+    closeList();
+    paragraph.push(trimmed);
+  }
+
+  if (inCode && codeLines.length) {
+    html += '<pre class="md-code"><code>' + codeLines.join('\n') + '</code></pre>';
+  }
+  flushBlocks();
+  return html || '<p></p>';
+}
+
+async function requestDivination() {
+  if (!lastCast) return;
+  if (!currentUser) {
+    showToast('请先登录后使用 AI 解卦');
+    openAuth('login');
+    return;
+  }
+  if (aiBusy) return;
+
+  const castRef = lastCast;
+  const recordPromise = lastRecordPromise;
+  const panel = document.getElementById('aiPanel');
+  const output = document.getElementById('aiOutput');
+  const state = document.getElementById('aiState');
+  const button = document.getElementById('btnAi');
+  const note = document.getElementById('aiQuotaNote');
+  const question = document.getElementById('questionInput').value.trim();
+
+  if (aiAnsweredCast === castRef) {
+    panel.hidden = false;
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    showToast('本卦已解过，直接展示本次回答，避免重复消耗额度');
+    return;
+  }
+
+  aiBusy = true;
+  button.disabled = true;
+  button.textContent = '解卦中…';
+  panel.hidden = false;
+  output.classList.remove('error');
+  output.classList.add('loading');
+  output.textContent = '正在依据本次卦象向大模型提问，请稍候…';
+  state.textContent = '单轮独立提问 · 不携带历史对话';
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  log('INFO', 'AI解卦', '发起解卦',
+    castRef.modeLabel + ' · ' + castRef.ben.name + (question ? ' · 已填写所问之事' : ' · 未填写所问之事'));
+
+  try {
+    const castId = recordPromise ? await recordPromise : null;
+    if (lastCast !== castRef) return;
+    const res = await fetch(API_BASE + '/ai/divination', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        time: castRef.time,
+        mode: castRef.modeLabel,
+        question,
+        vals: castRef.vals,
+        cast_id: castId || undefined
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (res.status === 401) {
+      setAuthUser(null);
+      throw new Error('登录已失效，请重新登录');
+    }
+    if (!res.ok || !data.ok) throw new Error(data.error || ('解卦失败 ' + res.status));
+    if (lastCast !== castRef) return;
+
+    output.classList.remove('loading', 'error');
+    output.innerHTML = renderMarkdown(data.content);
+    state.textContent = '耗时 '
+      + (data.latency_ms != null ? (data.latency_ms / 1000).toFixed(1) + ' 秒' : '—')
+      + ' · 今日剩余 ' + data.remaining + ' 次 · 回答已存档';
+    aiAnsweredCast = castRef;
+    note.textContent = '今日剩余 ' + data.remaining + ' / ' + data.daily_limit + ' 次 · 每次独立问答';
+    log('INFO', 'AI解卦', '解卦完成',
+      castRef.ben.name + ' · ' + (data.latency_ms || 0) + ' ms · 回答 ' + String(data.content || '').length + ' 字');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (err) {
+    if (lastCast !== castRef) return;
+    const message = (err && err.message) || '解卦失败，请稍后重试';
+    output.classList.remove('loading');
+    output.classList.add('error');
+    output.textContent = message;
+    state.textContent = '本次提问未获得回答';
+    log('WARN', 'AI解卦', '解卦失败', message);
+    showToast('解卦失败：' + message);
+  } finally {
+    if (lastCast === castRef) {
+      aiBusy = false;
+      button.disabled = false;
+      button.textContent = 'AI 解卦';
+    }
+  }
+}
+
+/* ---------- 运行日志：只上报服务端，后台日志中心统一查看 ---------- */
+const DEVICE_LABEL = getDeviceId() + ' · ' + getPlatformLabel();
+let pendingLogs = [];
+
+function getDeviceId() {
+  const key = 'meihua_device_id';
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved) return saved;
+  } catch (e) {}
+
+  let id;
+  try {
+    const bytes = crypto.getRandomValues(new Uint8Array(3));
+    id = 'dev-' + Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) {
+    id = 'dev-' + Date.now().toString(36).slice(-6);
+  }
+  try { localStorage.setItem(key, id); } catch (e) {}
+  return id;
+}
+
+function getPlatformLabel() {
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/.test(ua)) return 'iOS';
+  if (/Android/.test(ua)) return 'Android';
+  if (/Windows/.test(ua)) return 'Windows';
+  if (/Mac OS X/.test(ua)) return 'macOS';
+  if (/Linux/.test(ua)) return 'Linux';
+  return '未知平台';
+}
+
+function log(level, tag, message, detail) {
+  const entry = {
+    t: Date.now(),
+    level: level,
+    tag: tag,
+    msg: message,
+    detail: detail || '',
+    device: DEVICE_LABEL
+  };
+  sendRemoteLog(entry);
+
+  const method = level === 'ERROR' ? 'error' : level === 'WARN' ? 'warn' : 'info';
+  console[method]('[天枢][' + tag + '] ' + message, detail || '');
+}
+
+function sendRemoteLog(entry) {
+  if (!currentUser) {
+    pendingLogs.push(entry);
+    if (pendingLogs.length > 100) pendingLogs.shift();
+    return;
+  }
+  fetch(API_BASE + '/logs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(entry),
+    keepalive: true
+  }).catch(() => {
+    /* 服务端不可达时只保留控制台输出，避免影响前台功能 */
+  });
+}
+
+async function flushPendingLogs() {
+  if (!currentUser) return;
+  while (pendingLogs.length) {
+    const batch = [];
+    let batchBytes = 0;
+    while (pendingLogs.length && batch.length < 20) {
+      const entry = pendingLogs[0];
+      const entryBytes = jsonByteSize(entry);
+      if (batch.length && batchBytes + entryBytes > 64 * 1024) break;
+      batch.push(pendingLogs.shift());
+      batchBytes += entryBytes;
+    }
+    try {
+      const res = await fetch(API_BASE + '/logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ logs: batch }),
+        keepalive: true
+      });
+      if (!res.ok) {
+        if (res.status !== 400) pendingLogs.unshift(...batch);
+        break;
+      }
+    } catch (e) {
+      pendingLogs.unshift(...batch);
+      break;
+    }
+  }
+}
+
+function jsonByteSize(value) {
+  const text = JSON.stringify(value);
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(text).length;
+  }
+  return text.length;
+}
+
+window.addEventListener('error', event => {
+  log('ERROR', '页面错误', event.message || '未知脚本错误',
+    [event.filename, event.lineno, event.colno].filter(Boolean).join(':'));
+});
+
+window.addEventListener('unhandledrejection', event => {
+  const reason = event.reason;
+  log('ERROR', '未捕获异常', String(reason && reason.message || reason || '未知 Promise 异常'));
+});
+
+/* ---------- 账户系统 ---------- */
+const USERNAME_RE = /^[A-Za-z][A-Za-z0-9_]{3,19}$/;
+
+function validateUsernameClient(value) {
+  if (!value) return '请输入用户名';
+  if (value.length < 4 || value.length > 20) return '用户名需为 4–20 个字符';
+  if (!USERNAME_RE.test(value)) return '用户名需以字母开头，且只能包含字母、数字和下划线';
+  return '';
+}
+
+function validatePasswordClient(value) {
+  if (!value) return '请输入密码';
+  if (value.length < 8 || value.length > 32) return '密码需为 8–32 个字符';
+  if (!/^[\x21-\x7E]+$/.test(value)) return '密码只能包含英文字母、数字和符号，不能有空格';
+  if (!/[A-Z]/.test(value)) return '密码需包含至少一个大写字母';
+  if (!/[a-z]/.test(value)) return '密码需包含至少一个小写字母';
+  if (!/[0-9]/.test(value)) return '密码需包含至少一个数字';
+  return '';
+}
+
+function authErrorMessage(err) {
+  const message = err && err.message ? err.message : '';
+  if (!message || /Failed to fetch|NetworkError|Load failed/i.test(message)) {
+    return '无法连接账户服务，请确认 server.py 已启动';
+  }
+  return message;
+}
+
+function setAuthUser(user, portal) {
+  currentUser = user || null;
+  const chip = document.getElementById('userChip');
+  const authBtn = document.getElementById('btnAuth');
+  const oldPortal = chip.querySelector('.user-portal-link');
+  if (oldPortal) oldPortal.remove();
+
+  if (currentUser) {
+    chip.hidden = false;
+    authBtn.hidden = true;
+    document.getElementById('userName').textContent = currentUser.username;
+    if (portal && portal.url && portal.label) {
+      const link = document.createElement('a');
+      link.className = 'user-portal-link';
+      link.href = portal.url;
+      link.textContent = portal.label;
+      chip.insertBefore(link, document.getElementById('btnLogout'));
+    }
+  } else {
+    chip.hidden = true;
+    authBtn.hidden = false;
+  }
+  if (currentUser) flushPendingLogs();
+  refreshAiQuota();
+}
+
+async function refreshAuth() {
+  const wasUser = !!currentUser;
+  try {
+    const res = await fetch(API_BASE + '/auth/me', { cache: 'no-store' });
+    const data = await res.json();
+    const user = res.ok && data.ok ? data.user : null;
+    setAuthUser(user, data.portal);
+    if (wasUser && !user) showToast('登录状态已失效，请重新登录');
+  } catch (e) {
+    setAuthUser(null);
+    if (wasUser) showToast('登录状态已失效，请重新登录');
+  }
+}
+
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach(btn => {
+    const active = btn.dataset.authTab === tab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  document.getElementById('loginForm').hidden = tab !== 'login';
+  document.getElementById('registerForm').hidden = tab !== 'register';
+}
+
+function clearAuthMessages() {
+  ['loginMsg', 'regMsg'].forEach(id => {
+    const el = document.getElementById(id);
+    el.textContent = '';
+    el.classList.remove('ok');
+  });
+}
+
+function openAuth(tab) {
+  document.getElementById('authSub').textContent = '账户独立存储于本机服务 · 密码加密保存';
+  document.getElementById('authOverlay').hidden = false;
+  document.body.style.overflow = 'hidden';
+  clearAuthMessages();
+  switchAuthTab(tab === 'register' ? 'register' : 'login');
+  setTimeout(() => {
+    document.getElementById(tab === 'register' ? 'regUsername' : 'loginUsername').focus();
+  }, 60);
+}
+
+function closeAuth() {
+  document.getElementById('authOverlay').hidden = true;
+  document.body.style.overflow = '';
+  ['loginPassword', 'regPassword', 'regPassword2'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  const target = currentUser ? document.getElementById('btnLogout') : document.getElementById('btnAuth');
+  target.focus();
+}
+
+async function handleLogin(event) {
+  event.preventDefault();
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const msg = document.getElementById('loginMsg');
+  msg.textContent = '';
+  msg.classList.remove('ok');
+
+  if (!username || !password) {
+    msg.textContent = '请输入用户名和密码';
+    return;
+  }
+
+  msg.textContent = '登录中…';
+  try {
+    const res = await fetch(API_BASE + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || '登录失败');
+
+    setAuthUser(data.user, data.portal);
+    log('INFO', '账户', '登录成功', '用户名：' + data.user.username);
+    showToast('已登录：' + data.user.username);
+    closeAuth();
+  } catch (err) {
+    msg.textContent = authErrorMessage(err);
+    log('WARN', '账户', '登录失败', '用户名：' + username + ' · ' + authErrorMessage(err));
+  }
+}
+
+async function handleRegister(event) {
+  event.preventDefault();
+  const username = document.getElementById('regUsername').value.trim();
+  const password = document.getElementById('regPassword').value;
+  const confirm = document.getElementById('regPassword2').value;
+  const msg = document.getElementById('regMsg');
+  msg.textContent = '';
+  msg.classList.remove('ok');
+
+  const error = validateUsernameClient(username)
+    || validatePasswordClient(password)
+    || (password !== confirm ? '两次输入的密码不一致' : '');
+  if (error) {
+    msg.textContent = error;
+    return;
+  }
+
+  msg.textContent = '创建中…';
+  try {
+    const res = await fetch(API_BASE + '/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || '注册失败');
+
+    log('INFO', '账户', '注册成功', '用户名：' + data.user.username);
+    document.getElementById('regPassword').value = '';
+    document.getElementById('regPassword2').value = '';
+    document.getElementById('loginUsername').value = data.user.username;
+    document.getElementById('loginPassword').value = '';
+    document.getElementById('regMsg').textContent = '';
+    switchAuthTab('login');
+    const loginMsg = document.getElementById('loginMsg');
+    loginMsg.textContent = '注册成功，请登录';
+    loginMsg.classList.add('ok');
+    document.getElementById('loginPassword').focus();
+  } catch (err) {
+    msg.textContent = authErrorMessage(err);
+    log('WARN', '账户', '注册失败', '用户名：' + username + ' · ' + authErrorMessage(err));
+  }
+}
+
+async function handleLogout() {
+  const username = currentUser ? currentUser.username : '';
+  log('INFO', '账户', '退出登录', '用户名：' + username);
+  try {
+    await fetch(API_BASE + '/auth/logout', { method: 'POST' });
+  } catch (e) {}
+  setAuthUser(null);
+  showToast('已退出登录');
+}
+
+/* ---------- 北京时间时钟 ---------- */
+function beijingDateTimeText() {
+  const now = new Date(Date.now() + 8 * 3600 * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return now.getUTCFullYear() + '-' + p(now.getUTCMonth() + 1)
+    + '-' + p(now.getUTCDate()) + ' ' + p(now.getUTCHours())
+    + ':' + p(now.getUTCMinutes()) + ':' + p(now.getUTCSeconds());
+}
+
+function beijingTimeText() {
+  return '北京时间 ' + beijingDateTimeText();
+}
+
+function startBeijingClock(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const tick = () => { el.textContent = beijingTimeText(); };
+  const loop = () => {
+    tick();
+    setTimeout(loop, 1000 - (Date.now() % 1000));
+  };
+  loop();
+}
+
+/* ---------- 初始化 ---------- */
+startBeijingClock('headerClock');
+log('INFO', '系统', '页面初始化完成', '起卦由服务端 /cast 统一推导');
+
+document.querySelectorAll('.mode-card').forEach(card => {
+  card.addEventListener('click', () => selectMode(card.dataset.mode));
+});
+document.getElementById('btnDraw').addEventListener('click', drawCast);
+document.getElementById('btnPrompt').addEventListener('click', copyPrompt);
+document.getElementById('btnAi').addEventListener('click', requestDivination);
+
+document.getElementById('btnAuth').addEventListener('click', () => openAuth('login'));
+document.getElementById('btnCloseAuth').addEventListener('click', closeAuth);
+document.querySelectorAll('.auth-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    clearAuthMessages();
+    switchAuthTab(btn.dataset.authTab);
+  });
+});
+document.getElementById('loginForm').addEventListener('submit', handleLogin);
+document.getElementById('registerForm').addEventListener('submit', handleRegister);
+document.getElementById('btnLogout').addEventListener('click', handleLogout);
+
+['numA', 'numB'].forEach(id => {
+  document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      drawCast();
+    }
+  });
+});
+
+getPromptTemplate();
+refreshAuth();
+setInterval(() => {
+  if (currentUser) refreshAuth();
+}, 20000);
+</script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""登录、注册与日志写入限流。
+
+限流状态只保存在内存中，服务重启后自然清空；按 IP 与「IP + 用户名」
+两个维度计数，避免恶意刷接口。
+"""
+
+import os
+import threading
+import time
+
+LOGIN_MAX = 20
+LOGIN_IP_MAX = 100
+LOGIN_WINDOW = 60
+REGISTER_HOURLY_LIMIT = max(1, int(os.environ.get("MEIHUA_REGISTER_HOURLY", "5")))
+REGISTER_DAILY_LIMIT = max(
+    REGISTER_HOURLY_LIMIT, int(os.environ.get("MEIHUA_REGISTER_DAILY", "20"))
+)
+LOG_WRITE_LIMIT = max(10, int(os.environ.get("MEIHUA_LOG_WRITE_PER_MIN", "60")))
+LOG_WRITE_WINDOW = 60
+RECOVERY_HOURLY_LIMIT = max(1, int(os.environ.get("MEIHUA_RECOVERY_HOURLY", "3")))
+
+_LOGIN_ATTEMPTS = {}
+_LOGIN_IP_ATTEMPTS = {}
+_REGISTER_ATTEMPTS = {}
+_LOG_WRITE_ATTEMPTS = {}
+_RECOVERY_ATTEMPTS = {}
+_LOCK = threading.Lock()
+
+
+def _trim(store: dict, max_size: int) -> None:
+    if len(store) > max_size:
+        for key in list(store)[:1000]:
+            store.pop(key, None)
+
+
+def login_allowed(ip: str, username: str = "") -> bool:
+    """失败按「IP + 用户名」计数；成功登录不占用额度。"""
+    now = time.monotonic()
+    pair_key = (ip, (username or "").strip().lower()[:32])
+    with _LOCK:
+        attempts = [t for t in _LOGIN_ATTEMPTS.get(pair_key, []) if now - t < LOGIN_WINDOW]
+        if attempts:
+            _LOGIN_ATTEMPTS[pair_key] = attempts
+        else:
+            _LOGIN_ATTEMPTS.pop(pair_key, None)
+        ip_attempts = [t for t in _LOGIN_IP_ATTEMPTS.get(ip, []) if now - t < LOGIN_WINDOW]
+        if ip_attempts:
+            _LOGIN_IP_ATTEMPTS[ip] = ip_attempts
+        else:
+            _LOGIN_IP_ATTEMPTS.pop(ip, None)
+        _trim(_LOGIN_ATTEMPTS, 50000)
+        _trim(_LOGIN_IP_ATTEMPTS, 20000)
+        return len(attempts) < LOGIN_MAX and len(ip_attempts) < LOGIN_IP_MAX
+
+
+def record_login_failure(ip: str, username: str = "") -> None:
+    now = time.monotonic()
+    pair_key = (ip, (username or "").strip().lower()[:32])
+    with _LOCK:
+        _LOGIN_ATTEMPTS.setdefault(pair_key, []).append(now)
+        _LOGIN_IP_ATTEMPTS.setdefault(ip, []).append(now)
+
+
+def register_allowed(ip: str) -> bool:
+    """注册限流：每 IP 每小时与每天各有上限。"""
+    now = time.time()
+    with _LOCK:
+        stamps = [t for t in _REGISTER_ATTEMPTS.get(ip, []) if now - t < 86400]
+        if stamps:
+            _REGISTER_ATTEMPTS[ip] = stamps
+        else:
+            _REGISTER_ATTEMPTS.pop(ip, None)
+        hourly = sum(1 for t in stamps if now - t < 3600)
+        _trim(_REGISTER_ATTEMPTS, 20000)
+        return hourly < REGISTER_HOURLY_LIMIT and len(stamps) < REGISTER_DAILY_LIMIT
+
+
+def record_register(ip: str) -> None:
+    with _LOCK:
+        _REGISTER_ATTEMPTS.setdefault(ip, []).append(time.time())
+
+
+def recovery_allowed(ip: str) -> bool:
+    """账号找回申请限流：每 IP 每小时最多 RECOVERY_HOURLY_LIMIT 次。"""
+    now = time.time()
+    with _LOCK:
+        stamps = [t for t in _RECOVERY_ATTEMPTS.get(ip, []) if now - t < 3600]
+        if stamps:
+            _RECOVERY_ATTEMPTS[ip] = stamps
+        else:
+            _RECOVERY_ATTEMPTS.pop(ip, None)
+        _trim(_RECOVERY_ATTEMPTS, 20000)
+        return len(stamps) < RECOVERY_HOURLY_LIMIT
+
+
+def record_recovery(ip: str) -> None:
+    with _LOCK:
+        _RECOVERY_ATTEMPTS.setdefault(ip, []).append(time.time())
+
+
+def log_write_allowed(ip: str) -> bool:
+    """限制单个来源的日志写入频率，防止恶意刷日志。"""
+    now = time.monotonic()
+    with _LOCK:
+        stamps = [t for t in _LOG_WRITE_ATTEMPTS.get(ip, []) if now - t < LOG_WRITE_WINDOW]
+        if len(stamps) >= LOG_WRITE_LIMIT:
+            _LOG_WRITE_ATTEMPTS[ip] = stamps
+            return False
+        stamps.append(now)
+        _LOG_WRITE_ATTEMPTS[ip] = stamps
+        _trim(_LOG_WRITE_ATTEMPTS, 20000)
+        return True

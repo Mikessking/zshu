@@ -1,0 +1,23 @@
+{
+  "id": "demo",
+  "name": "示例模块",
+  "version": "0.1.0",
+  "description": "复制 modules/_template 为临时 demo 模块即可在管理端看到，无需修改核心",
+  "entry": "/m/demo/",
+  "api_prefix": "/api/v1/modules/demo",
+  "legacy_api": [],
+  "permissions": ["user"],
+  "clients": {
+    "web": {"entry": "/m/demo/", "enabled": true},
+    "app": {"entry": "/m/demo/", "enabled": true}
+  },
+  "data": {
+    "db": "data/demo.db",
+    "schema_version": 1,
+    "views": []
+  },
+  "admin_views": [
+    {"id": "demo-overview", "slug": "overview", "name": "模块概览", "index": "一", "title": "示例模块", "sub": "由模块清单驱动的只读视图"}
+  ],
+  "min_app_version": "0.1.0"
+}

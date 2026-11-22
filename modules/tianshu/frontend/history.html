@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的问卦记录 · 天枢</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23241f1a'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23f4eee2' font-family='serif'%3E%E6%9E%A2%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#f4eee2;
+    --paper-2:#fbf7ee;
+    --ink:#241f1a;
+    --ink-soft:#5d5448;
+    --line:#d9cdb8;
+    --red:#9c2b2b;
+    --gold:#8a6d3b;
+    --jade:#2f6b4f;
+  }
+  *{box-sizing:border-box}
+  html{overflow-x:clip}
+  body{
+    margin:0;min-height:100vh;overflow-x:clip;
+    color:var(--ink);
+    font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;
+    line-height:1.7;
+    background:
+      radial-gradient(circle at 12% -5%, rgba(255,255,255,.85), transparent 42%),
+      radial-gradient(circle at 88% 12%, rgba(138,109,59,.09), transparent 46%),
+      var(--paper);
+  }
+  body::before{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;
+    background-image:repeating-linear-gradient(0deg, rgba(90,70,40,.03) 0 1px, transparent 1px 3px);
+  }
+  [hidden]{display:none !important}
+  .wrap{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:34px 24px 64px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px}
+  .brand{display:flex;align-items:center;gap:14px;min-width:0;text-decoration:none;color:inherit}
+  .seal{
+    width:52px;height:52px;flex:none;display:grid;place-items:center;
+    border-radius:13px;background:var(--ink);color:var(--paper);font-size:27px;line-height:1;
+    box-shadow:0 10px 24px rgba(36,31,26,.2);
+  }
+  .brand strong{display:block;font-size:24px;font-weight:600;letter-spacing:.18em;line-height:1.2}
+  .brand small{display:block;margin-top:3px;font-size:11.5px;letter-spacing:.14em;color:#8b8172}
+  .top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;
+    padding:7px 15px;border:1px solid var(--line);border-radius:999px;
+    background:transparent;color:#6d6353;
+    font-family:inherit;font-size:12.5px;letter-spacing:.05em;
+    text-decoration:none;cursor:pointer;
+  }
+  .btn:hover{border-color:var(--ink);color:var(--ink)}
+  .btn.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+  .btn.primary:hover{background:#3a332b}
+  .btn.danger{color:var(--red);border-color:#e0bcbc}
+  .btn.danger:hover{border-color:var(--red)}
+  .btn.tiny{padding:5px 11px;font-size:12px}
+
+  .profile{
+    display:flex;align-items:center;gap:16px;
+    padding:20px 22px;border:1px solid var(--line);border-radius:16px;
+    background:var(--paper-2);box-shadow:0 10px 28px rgba(70,50,20,.06);
+  }
+  .avatar{
+    width:58px;height:58px;flex:none;display:grid;place-items:center;
+    border-radius:15px;background:var(--ink);color:var(--paper);font-size:28px;
+    box-shadow:0 8px 20px rgba(36,31,26,.18);
+  }
+  .profile-info{min-width:0}
+  .profile-info h1{margin:0;font-size:22px;font-weight:600;letter-spacing:.1em;word-break:break-word}
+  .profile-info p{margin:4px 0 0;font-size:12.5px;letter-spacing:.03em;color:#8b8172}
+
+  .panel{
+    margin-top:20px;padding:20px 22px;
+    border:1px solid var(--line);border-radius:16px;
+    background:var(--paper-2);box-shadow:0 10px 28px rgba(70,50,20,.06);
+  }
+  .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .panel-head h2{margin:0;font-size:17px;font-weight:600;letter-spacing:.1em}
+  .panel-head p{margin:5px 0 0;font-size:12px;line-height:1.7;color:#8b8172}
+  .panel-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .password-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin-top:14px}
+  .password-form label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:#6d6353}
+  .password-form input{
+    padding:9px 12px;border:1px solid var(--line);border-radius:9px;
+    background:#fffdf8;color:var(--ink);font-family:inherit;font-size:13px;outline:none;
+  }
+  .password-form input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(138,109,59,.1)}
+  .password-form .field-hint{grid-column:1/-1;margin:-4px 0 0;font-size:11.5px;line-height:1.6;color:#a89b85}
+  .password-form .form-msg{grid-column:1/-1;min-height:18px;margin:0;font-size:12.5px;color:var(--red)}
+  .password-form .form-msg.ok{color:var(--jade)}
+  .password-form button{justify-self:start;margin-top:2px}
+  .record-count{font-size:12px;color:#8b8172;letter-spacing:.03em}
+  .limit-note{margin:12px 0 0;font-size:12px;color:#a39784;letter-spacing:.03em}
+  .records{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+  .record{
+    padding:16px 18px;border:1px solid #e3d8c3;border-radius:13px;
+    background:#fffdf8;box-shadow:0 4px 14px rgba(70,50,20,.03);
+  }
+  .record-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .record-title{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;min-width:0}
+  .record-title h3{margin:0;font-size:17px;font-weight:600;letter-spacing:.08em;color:var(--ink)}
+  .record-mode{
+    padding:2px 9px;border-radius:999px;background:#f1e8d6;
+    font-size:11px;letter-spacing:.04em;color:#8a6d3b;
+  }
+  .record-time{flex:none;font-size:11px;color:#a39784;letter-spacing:.02em}
+  .qa{margin-top:10px;padding:9px 12px;border-left:2px solid var(--gold);background:#faf5e9;border-radius:0 8px 8px 0}
+  .qa span{display:block;font-size:11px;letter-spacing:.12em;color:#a39784}
+  .qa p{margin:3px 0 0;font-size:13.5px;line-height:1.7;color:#3f382f;word-break:break-word}
+  .record-detail{margin:9px 0 0;font-size:12px;line-height:1.7;color:#8b8172;word-break:break-word}
+  .ai-block{margin-top:12px;padding-top:11px;border-top:1px dashed #ddd0b8}
+  .ai-label{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:7px}
+  .ai-label strong{font-size:12.5px;letter-spacing:.12em;color:#8a7c66;font-weight:600}
+  .ai-meta{font-size:11px;color:#a39784}
+  .analysis{
+    padding:12px 14px;border:1px solid #e0d4bd;border-radius:10px;
+    background:#faf5e9;font-size:13px;line-height:1.85;color:#4f463a;
+    word-break:break-word;
+  }
+  .analysis.empty{color:#a89b85}
+  .analysis p{margin:0 0 8px}
+  .analysis p:last-child{margin-bottom:0}
+  .analysis h1,.analysis h2,.analysis h3,.analysis h4,.analysis h5,.analysis h6{
+    margin:14px 0 7px;font-weight:600;letter-spacing:.03em;color:var(--ink);
+  }
+  .analysis h1{font-size:18px}
+  .analysis h2{font-size:16px}
+  .analysis h3,.analysis h4,.analysis h5,.analysis h6{font-size:14px}
+  .analysis h1:first-child,.analysis h2:first-child,.analysis h3:first-child{margin-top:0}
+  .analysis ul,.analysis ol{margin:0 0 8px;padding-left:20px}
+  .analysis li{margin:2px 0}
+  .analysis strong{font-weight:600;color:var(--ink)}
+  .analysis em{font-style:italic;color:#5d4a33}
+  .analysis del{color:#9a8f7c}
+  .analysis a{color:var(--red);text-decoration:underline;word-break:break-all}
+  .analysis code{
+    padding:1px 5px;border-radius:4px;background:#efe5d3;
+    font-family:Consolas,"Courier New",monospace;font-size:12px;color:#7e2020;
+  }
+  .analysis pre.md-code{
+    margin:0 0 10px;padding:11px 13px;border:1px solid #3b342c;border-radius:8px;
+    background:#2d2822;color:#e8ddca;overflow-x:auto;white-space:pre;
+    font-family:Consolas,"Courier New",monospace;font-size:12px;line-height:1.65;
+  }
+  .analysis pre.md-code code{background:none;padding:0;color:inherit;font-size:inherit}
+  .analysis blockquote{
+    margin:0 0 10px;padding:5px 0 5px 11px;
+    border-left:3px solid #d8cbb3;color:#6d6353;
+  }
+  .analysis blockquote p:last-child{margin-bottom:0}
+  .analysis hr{border:0;border-top:1px dashed #ddd0b8;margin:12px 0}
+  .analysis .md-table-wrap{overflow-x:auto;margin:0 0 10px}
+  .analysis table{border-collapse:collapse;width:100%;font-size:12.5px}
+  .analysis th,.analysis td{
+    padding:6px 9px;border:1px solid #e0d4bd;
+    text-align:left;vertical-align:top;white-space:normal;word-break:break-word;
+  }
+  .analysis th{background:#f1e8d6;font-weight:600;color:#5d5448}
+
+  .empty{
+    padding:40px 18px;border:1px dashed #ddd0b8;border-radius:13px;
+    background:#faf5e9;text-align:center;
+    font-size:13px;line-height:1.8;letter-spacing:.04em;color:#a89b85;
+  }
+  .empty a{color:var(--red);text-decoration:none}
+  .notice{
+    margin-top:20px;padding:36px 22px;
+    border:1px dashed #ddd0b8;border-radius:16px;background:var(--paper-2);
+    text-align:center;color:#8b8172;
+  }
+  .notice p{margin:0 0 16px;font-size:14px;letter-spacing:.04em}
+  footer{margin-top:42px;text-align:center;font-size:11.5px;letter-spacing:.05em;color:#a39784}
+  .toast{
+    position:fixed;left:50%;bottom:26px;z-index:80;
+    max-width:calc(100vw - 40px);padding:9px 18px;border-radius:16px;
+    background:rgba(36,31,26,.94);color:var(--paper);
+    font-size:12.5px;letter-spacing:.04em;text-align:center;
+    opacity:0;pointer-events:none;transform:translate(-50%,12px);
+    transition:opacity .22s ease,transform .22s ease;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:600px){
+    .wrap{padding:20px 16px 48px}
+    .topbar{gap:10px}
+    .brand strong{font-size:21px}
+    .brand small{font-size:11px}
+    .seal{width:46px;height:46px;border-radius:11px;font-size:24px}
+    .top-actions{width:100%;justify-content:flex-end}
+    .profile{padding:16px 16px;gap:12px}
+    .avatar{width:50px;height:50px;border-radius:12px;font-size:24px}
+    .profile-info h1{font-size:19px}
+    .panel{padding:16px 14px;margin-top:16px}
+    .panel-head{flex-direction:column;align-items:stretch}
+    .panel-actions{justify-content:space-between}
+    .record{padding:14px 14px}
+    .record-head{flex-direction:column;gap:5px}
+    .record-time{font-size:10.5px}
+    .qa{padding:8px 10px}
+    .analysis{padding:11px 12px}
+    footer{margin-top:32px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="seal" aria-hidden="true">枢</span>
+      <span>
+        <strong>天枢</strong>
+        <small>问卦记录</small>
+      </span>
+    </a>
+    <div class="top-actions">
+      <a id="adminLink" class="btn" href="/admin" hidden>中枢</a>
+      <a class="btn" href="/me">个人中心</a>
+      <a class="btn" href="/m/tianshu/">返回天枢</a>
+      <button id="btnLogout" class="btn danger" type="button">退出</button>
+    </div>
+  </header>
+
+  <section class="profile" id="profile" hidden>
+    <div class="avatar" id="avatar" aria-hidden="true">天</div>
+    <div class="profile-info">
+      <h1 id="username">—</h1>
+      <p>我的问卦记录 · 记录属于天枢模块，仅本人可见</p>
+    </div>
+  </section>
+
+  <section class="notice" id="guest" hidden>
+    <p id="guestText">请先登录后查看问卦记录。</p>
+    <a class="btn primary" href="/">返回中枢登录</a>
+  </section>
+
+  <section class="panel" id="recordPanel" hidden>
+    <div class="panel-head">
+      <div>
+        <h2>我的问卦记录</h2>
+        <p>记录独立保存在本机问卦记录库，仅本人可见。</p>
+      </div>
+      <div class="panel-actions">
+        <span class="record-count" id="recordCount">—</span>
+        <button id="btnRefresh" class="btn tiny" type="button">刷新</button>
+      </div>
+    </div>
+    <p class="limit-note" id="limitNote">仅显示最近 10 条</p>
+    <div class="records" id="records"></div>
+  </section>
+
+  <footer>天枢 · 问卦记录</footer>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const API = '/api';
+const USER_LIMIT = 10;
+let currentUser = null;
+let toastTimer = null;
+
+const $ = id => document.getElementById(id);
+
+function showToast(message) {
+  const el = $('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function fmtTime(ms) {
+  if (!ms) return '—';
+  const d = new Date(Number(ms));
+  if (Number.isNaN(d.getTime())) return '—';
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+    + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+async function api(path, options = {}) {
+  const opts = Object.assign({ cache: 'no-store' }, options);
+  const res = await fetch(API + path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    const error = new Error(data.error || ('请求失败 ' + res.status));
+    error.status = res.status;
+    throw error;
+  }
+  return data;
+}
+
+function showGuest(message) {
+  currentUser = null;
+  $('profile').hidden = true;
+  $('recordPanel').hidden = true;
+  $('guest').hidden = false;
+  if (message) $('guestText').textContent = message;
+}
+
+function showProfile(user, portal) {
+  currentUser = user;
+  $('guest').hidden = true;
+  $('profile').hidden = false;
+  $('recordPanel').hidden = false;
+  $('username').textContent = user.username || '天枢用户';
+  $('avatar').textContent = (user.username || '天').slice(0, 1).toUpperCase();
+  if (portal && portal.url) {
+    const link = $('adminLink');
+    link.href = portal.url;
+    link.hidden = false;
+  }
+}
+
+const PASSWORD_RE = /^[\x21-\x7E]+$/;
+
+function validatePasswordClient(value) {
+  if (!value) return '请输入新密码';
+  if (value.length < 8 || value.length > 32) return '密码需为 8–32 个字符';
+  if (!PASSWORD_RE.test(value)) return '密码只能包含英文字母、数字和符号，不能有空格';
+  if (!/[A-Z]/.test(value)) return '密码需包含至少一个大写字母';
+  if (!/[a-z]/.test(value)) return '密码需包含至少一个小写字母';
+  if (!/[0-9]/.test(value)) return '密码需包含至少一个数字';
+  return '';
+}
+
+async function handlePasswordChange(event) {
+  event.preventDefault();
+  const msg = $('passwordMsg');
+  msg.textContent = '';
+  msg.classList.remove('ok');
+
+  const oldPassword = $('oldPassword').value;
+  const newPassword = $('newPassword').value;
+  const confirm = $('confirmPassword').value;
+  let error = '';
+  if (!currentUser) error = '请先登录';
+  else if (!oldPassword) error = '请输入原密码';
+  else error = validatePasswordClient(newPassword);
+  if (!error && oldPassword && newPassword === oldPassword) {
+    error = '新密码不能与原密码相同';
+  }
+  if (!error && newPassword !== confirm) {
+    error = '两次输入的新密码不一致';
+  }
+  if (error) {
+    msg.textContent = error;
+    return;
+  }
+
+  msg.textContent = '正在更新…';
+  try {
+    const data = await api('/auth/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ old_password: oldPassword, new_password: newPassword })
+    });
+    $('passwordForm').reset();
+    msg.textContent = data.message || '密码已更新，其他设备的登录已失效';
+    msg.classList.add('ok');
+    showToast('密码已更新');
+  } catch (err) {
+    if (err.status === 401) {
+      showGuest('登录已失效，请重新登录。');
+      return;
+    }
+    msg.textContent = err.message || '修改失败，请稍后重试';
+  }
+}
+
+/* ---------- AI 回答的 Markdown 渲染：先转义，再生成受限 HTML ---------- */
+function escapeHtml(text) {
+  return String(text == null ? '' : text).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[ch]);
+}
+
+function mdInline(text) {
+  return String(text).split(/(`[^`\n]+`)/g).map(part => {
+    if (/^`[^`\n]+`$/.test(part)) return '<code>' + part.slice(1, -1) + '</code>';
+    let html = part;
+    html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    html = html.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
+    html = html.replace(/~~([^~\n]+)~~/g, '<del>$1</del>');
+    html = html.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+    html = html.replace(/(^|[^_\w])_([^_\n]+)_(?!_)/g, '$1<em>$2</em>');
+    return html;
+  }).join('');
+}
+
+function splitTableRow(line) {
+  let text = line.trim();
+  if (text.startsWith('|')) text = text.slice(1);
+  if (text.endsWith('|')) text = text.slice(0, -1);
+  return text.split('|').map(cell => cell.trim());
+}
+
+function renderMarkdown(source) {
+  const lines = escapeHtml(source).replace(/\r\n?/g, '\n').split('\n');
+  let html = '';
+  let paragraph = [];
+  let listTag = '';
+  let inCode = false;
+  let codeLines = [];
+
+  function flushParagraph() {
+    if (!paragraph.length) return;
+    html += '<p>' + mdInline(paragraph.join('\n')).replace(/\n/g, '<br>') + '</p>';
+    paragraph = [];
+  }
+  function closeList() {
+    if (!listTag) return;
+    html += '</' + listTag + '>';
+    listTag = '';
+  }
+  function flushBlocks() {
+    flushParagraph();
+    closeList();
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (/^```/.test(trimmed)) {
+      if (inCode) {
+        html += '<pre class="md-code"><code>' + codeLines.join('\n') + '</code></pre>';
+        inCode = false;
+        codeLines = [];
+      } else {
+        flushBlocks();
+        inCode = true;
+        codeLines = [];
+      }
+      continue;
+    }
+    if (inCode) {
+      codeLines.push(line);
+      continue;
+    }
+    if (!trimmed) {
+      flushBlocks();
+      continue;
+    }
+
+    const heading = /^(#{1,6})\s+(.*)$/.exec(trimmed);
+    if (heading) {
+      flushBlocks();
+      const level = heading[1].length;
+      html += '<h' + level + '>' + mdInline(heading[2].trim()) + '</h' + level + '>';
+      continue;
+    }
+
+    if (/^([-*_])\s*\1\s*\1(\s*\1)*$/.test(trimmed)) {
+      flushBlocks();
+      html += '<hr>';
+      continue;
+    }
+
+    const headerCells = trimmed.includes('|') ? splitTableRow(trimmed) : [];
+    const sepCells = i + 1 < lines.length ? splitTableRow(lines[i + 1]) : [];
+    if (
+      headerCells.length > 0
+      && sepCells.length === headerCells.length
+      && sepCells.every(cell => /^:?-{3,}:?$/.test(cell.replace(/\s/g, '')))
+    ) {
+      flushBlocks();
+      const aligns = sepCells.map(cell => {
+        const value = cell.replace(/\s/g, '');
+        if (value.startsWith(':') && value.endsWith(':')) return 'center';
+        if (value.endsWith(':')) return 'right';
+        return '';
+      });
+      let table = '<div class="md-table-wrap"><table><thead><tr>';
+      headerCells.forEach((cell, index) => {
+        table += '<th' + (aligns[index] ? ' style="text-align:' + aligns[index] + '"' : '') + '>'
+          + mdInline(cell) + '</th>';
+      });
+      table += '</tr></thead><tbody>';
+      i += 2;
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+        const cells = splitTableRow(lines[i]);
+        table += '<tr>';
+        headerCells.forEach((_, index) => {
+          table += '<td' + (aligns[index] ? ' style="text-align:' + aligns[index] + '"' : '') + '>'
+            + mdInline(cells[index] || '') + '</td>';
+        });
+        table += '</tr>';
+        i++;
+      }
+      i -= 1;
+      table += '</tbody></table></div>';
+      html += table;
+      continue;
+    }
+
+    if (/^>\s?/.test(trimmed)) {
+      flushParagraph();
+      closeList();
+      const quote = [];
+      while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+        quote.push(lines[i].trim().replace(/^>\s?/, ''));
+        i++;
+      }
+      i -= 1;
+      html += '<blockquote>' + mdInline(quote.join('\n')).replace(/\n/g, '<br>') + '</blockquote>';
+      continue;
+    }
+
+    const ordered = /^(\d+)[.)]\s+(.*)$/.exec(trimmed);
+    const bullet = /^[-*+]\s+(.*)$/.exec(trimmed);
+    if (ordered || bullet) {
+      flushParagraph();
+      const tag = ordered ? 'ol' : 'ul';
+      if (listTag !== tag) {
+        closeList();
+        listTag = tag;
+        html += '<' + tag + '>';
+      }
+      html += '<li>' + mdInline(ordered ? ordered[2] : bullet[1]) + '</li>';
+      continue;
+    }
+
+    closeList();
+    paragraph.push(trimmed);
+  }
+
+  if (inCode && codeLines.length) {
+    html += '<pre class="md-code"><code>' + codeLines.join('\n') + '</code></pre>';
+  }
+  flushBlocks();
+  return html || '<p></p>';
+}
+
+function appendText(parent, tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+
+function renderRecord(cast) {
+  const article = document.createElement('article');
+  article.className = 'record';
+
+  const head = document.createElement('div');
+  head.className = 'record-head';
+  const title = document.createElement('div');
+  title.className = 'record-title';
+  appendText(title, 'h3', '', cast.hexagram || '未知卦象');
+  appendText(title, 'span', 'record-mode', cast.mode || '起卦');
+  head.appendChild(title);
+  appendText(head, 'time', 'record-time', fmtTime(cast.ts));
+
+  const qa = document.createElement('div');
+  qa.className = 'qa';
+  appendText(qa, 'span', '', '所问之事');
+  appendText(qa, 'p', '', cast.question || '未填写所问之事');
+
+  article.append(head, qa);
+  if (cast.detail) {
+    appendText(article, 'p', 'record-detail', cast.detail);
+  }
+
+  const ai = document.createElement('div');
+  ai.className = 'ai-block';
+  const aiLabel = document.createElement('div');
+  aiLabel.className = 'ai-label';
+  appendText(aiLabel, 'strong', '', 'AI 解析');
+  const meta = [];
+  if (cast.ai_at) meta.push('解析于 ' + fmtTime(cast.ai_at));
+  if (cast.ai_model) meta.push(cast.ai_model);
+  appendText(aiLabel, 'span', 'ai-meta', meta.join(' · ') || '尚未解析');
+  ai.appendChild(aiLabel);
+
+  const analysis = document.createElement('div');
+  if (cast.analysis) {
+    analysis.className = 'analysis';
+    analysis.innerHTML = renderMarkdown(cast.analysis);
+  } else {
+    analysis.className = 'analysis empty';
+    analysis.textContent = '尚未进行 AI 解析';
+  }
+  ai.appendChild(analysis);
+  article.appendChild(ai);
+  return article;
+}
+
+function renderRecords(data) {
+  const box = $('records');
+  const casts = Array.isArray(data.casts) ? data.casts : [];
+  const total = Number(data.total);
+  const safeTotal = Number.isFinite(total) ? total : casts.length;
+
+  $('recordCount').textContent = '共 ' + safeTotal + ' 条';
+  $('limitNote').textContent = safeTotal > USER_LIMIT
+    ? '共 ' + safeTotal + ' 条记录，仅显示最近 ' + USER_LIMIT + ' 条'
+    : '共 ' + safeTotal + ' 条记录';
+
+  box.textContent = '';
+  if (!casts.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.append(document.createTextNode('暂无问卦记录，'));
+    const link = document.createElement('a');
+    link.href = '/';
+    link.textContent = '返回天枢起一卦';
+    empty.appendChild(link);
+    box.appendChild(empty);
+    return;
+  }
+
+  casts.forEach(cast => box.appendChild(renderRecord(cast)));
+}
+
+async function loadRecords() {
+  const box = $('records');
+  box.textContent = '';
+  const loading = document.createElement('div');
+  loading.className = 'empty';
+  loading.textContent = '正在加载问卦记录…';
+  box.appendChild(loading);
+  $('recordCount').textContent = '加载中…';
+
+  try {
+    const data = await api('/casts?limit=' + USER_LIMIT);
+    renderRecords(data);
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      showGuest('登录已失效，请返回天枢重新登录。');
+      return;
+    }
+    box.textContent = '';
+    const failed = document.createElement('div');
+    failed.className = 'empty';
+    failed.textContent = error.message || '问卦记录加载失败，请稍后重试。';
+    box.appendChild(failed);
+    $('recordCount').textContent = '加载失败';
+    showToast(error.message || '加载失败');
+  }
+}
+
+async function init() {
+  try {
+    const data = await api('/auth/me');
+    if (!data.user) {
+      showGuest();
+      return;
+    }
+    showProfile(data.user, data.portal);
+    await loadRecords();
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      showGuest();
+    } else {
+      showGuest(error.message || '无法连接账户服务，请确认服务正在运行。');
+    }
+  }
+}
+
+$('btnRefresh').addEventListener('click', loadRecords);
+$('btnLogout').addEventListener('click', async () => {
+  try {
+    await fetch(API + '/auth/logout', { method: 'POST' });
+  } catch (e) {}
+  location.href = '/';
+});
+
+setInterval(async () => {
+  if (!currentUser) return;
+  try {
+    const data = await api('/auth/me');
+    if (!data.user) showGuest('登录状态已失效，请重新登录。');
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      showGuest('登录状态已失效，请重新登录。');
+    }
+  }
+}, 20000);
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+:root{
+  --paper:#f4eee2; --card:#fbf7ee; --ink:#241f1a; --ink2:#3a332b;
+  --muted:#7d715f; --line:#d9cdb8; --red:#9c2b2b; --gold:#8a6d3b; --green:#2f6b4f;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Microsoft YaHei UI","PingFang SC",serif;line-height:1.6}
+.wrap{max-width:1040px;margin:0 auto;padding:22px 20px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;
+  background:var(--ink);color:var(--paper);border-radius:12px;padding:14px 18px}
+header h1{margin:0;font-size:17px;letter-spacing:.06em}
+header .sub{margin:3px 0 0;color:#c8bba6;font-size:12px}
+header a{color:var(--paper);text-decoration:none;border:1px solid #5a5145;
+  padding:6px 11px;border-radius:8px;font-size:12.5px}
+.banner{margin:16px 0;padding:12px 14px;background:#fff6e5;border:1px solid #e2cf9f;
+  border-radius:10px;color:#6b5426;font-size:12.5px}
+.card{margin-top:16px;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:18px}
+.card h2{margin:0 0 10px;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{width:36%;color:var(--muted)}
+pre{margin:8px 0 0;padding:10px;background:#fffdf8;border:1px solid var(--line);
+  border-radius:8px;font-size:12px;white-space:pre-wrap;word-break:break-all}
+.status-ok{color:var(--green)}
+.status-bad{color:var(--red)}
+.muted{color:var(--muted);font-size:12.5px}

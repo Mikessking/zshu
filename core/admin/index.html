@@ -1,0 +1,2817 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中枢 · 统一控制台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23241f1a'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23f4eee2' font-family='serif'%3E%E6%9E%A2%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --paper:#f4eee2;
+    --paper-2:#fbf7ee;
+    --ink:#241f1a;
+    --ink-2:#3a332b;
+    --muted:#7d715f;
+    --line:#d9cdb8;
+    --line-2:#e8ddca;
+    --red:#9c2b2b;
+    --jade:#2f6b4f;
+    --gold:#8a6d3b;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;color:var(--ink);overflow-x:clip;
+    font-family:"Noto Serif SC","Songti SC","STSong","SimSun",serif;
+    background:
+      radial-gradient(circle at 12% -5%, rgba(255,255,255,.8), transparent 42%),
+      radial-gradient(circle at 88% 12%, rgba(138,109,59,.08), transparent 46%),
+      var(--paper);
+    line-height:1.65;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.45;
+    background-image:repeating-linear-gradient(0deg, rgba(90,70,40,.03) 0 1px, transparent 1px 3px);
+  }
+  button,input,select{font-family:inherit}
+  [hidden]{display:none !important}
+
+  /* 登录页 */
+  .login-shell{
+    position:relative;z-index:1;min-height:100vh;
+    display:flex;align-items:center;justify-content:center;padding:24px;
+  }
+  .login-card{
+    width:min(400px,100%);padding:34px 32px 28px;
+    border:1px solid var(--line);border-radius:20px;
+    background:var(--paper-2);
+    box-shadow:0 26px 70px rgba(50,35,15,.16);
+    text-align:center;
+  }
+  .admin-seal{
+    width:58px;height:58px;margin:0 auto 16px;
+    display:grid;place-items:center;border-radius:12px;
+    background:var(--ink);color:var(--paper);font-size:31px;
+    box-shadow:0 10px 24px rgba(36,31,26,.22);
+  }
+  .login-card h1{margin:0;font-size:23px;letter-spacing:.2em;font-weight:600}
+  .login-card .sub{margin:6px 0 24px;font-size:12px;letter-spacing:.12em;color:var(--muted)}
+  .login-card form{display:flex;flex-direction:column;gap:12px;text-align:left}
+  .login-card label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;letter-spacing:.08em;color:#6d6353}
+  .login-card input{
+    padding:11px 13px;border:1px solid var(--line);border-radius:10px;
+    background:#fffdf8;color:var(--ink);font-size:14px;outline:none;
+  }
+  .login-card input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(138,109,59,.1)}
+  .login-msg{min-height:18px;margin:0;font-size:12.5px;color:var(--red)}
+  .login-msg.ok{color:var(--jade)}
+  .login-hint{margin:14px 0 0;font-size:11.5px;line-height:1.7;color:var(--muted);letter-spacing:.02em}
+  .primary-btn{
+    margin-top:2px;padding:11px 18px;border:1px solid var(--ink);border-radius:999px;
+    background:var(--ink);color:var(--paper);font-size:14px;letter-spacing:.1em;cursor:pointer;
+  }
+  .primary-btn:hover{background:var(--ink-2)}
+  .back-link{display:inline-block;margin-top:18px;font-size:12px;color:var(--muted);text-decoration:none;letter-spacing:.06em}
+  .back-link:hover{color:var(--ink)}
+
+  /* 后台主框架 */
+  .admin-shell{position:relative;z-index:1;display:flex;min-height:100vh}
+  .sidebar{
+    position:sticky;top:0;flex:none;width:248px;height:100vh;
+    display:flex;flex-direction:column;
+    padding:22px 15px 18px;
+    background:linear-gradient(180deg,#241f1a,#2c261f);
+    color:var(--paper);
+    box-shadow:8px 0 28px rgba(30,20,10,.12);
+  }
+  .brand{display:flex;align-items:center;gap:12px;min-width:0;padding:0 6px 18px;border-bottom:1px solid rgba(244,238,226,.16)}
+  .seal-sm{
+    width:42px;height:42px;flex:none;display:grid;place-items:center;
+    border-radius:10px;background:var(--red);color:#fdf8ee;font-size:22px;
+    box-shadow:0 6px 16px rgba(0,0,0,.18);
+  }
+  .brand h1{margin:0;font-size:18px;font-weight:600;letter-spacing:.2em;white-space:nowrap}
+  .brand p{margin:1px 0 0;font-size:10.5px;letter-spacing:.08em;color:#b9ae9c;white-space:nowrap}
+  .side-nav{display:flex;flex-direction:column;gap:4px;flex:1;padding:18px 0;overflow-y:auto}
+  .nav-label{padding:0 12px 8px;font-size:10.5px;letter-spacing:.24em;color:#8c8271}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;
+    padding:10px 12px;border-radius:9px;
+    color:#c3b8a6;font-size:13.5px;letter-spacing:.08em;text-decoration:none;
+    transition:background .18s ease,color .18s ease;
+  }
+  .nav-item:hover{background:rgba(244,238,226,.08);color:var(--paper)}
+  .nav-item.active{background:var(--paper);color:var(--ink);box-shadow:0 6px 16px rgba(0,0,0,.16)}
+  .nav-index{width:18px;flex:none;font-size:11px;color:#8c8271;letter-spacing:0}
+  .nav-item.active .nav-index{color:var(--red)}
+  .side-foot{display:flex;flex-direction:column;gap:9px;padding-top:14px;border-top:1px solid rgba(244,238,226,.16)}
+  .side-actions{display:flex;gap:7px;flex-wrap:wrap}
+  .admin-chip{
+    padding:5px 12px;border:1px solid rgba(244,238,226,.22);border-radius:999px;
+    font-size:11.5px;letter-spacing:.05em;color:#d9cdb8;text-align:center;
+  }
+  .admin-chip strong{color:#f4eee2;font-weight:600}
+  .ghost-btn{
+    padding:6px 13px;border:1px solid rgba(244,238,226,.25);border-radius:999px;
+    background:transparent;color:var(--paper);font-size:12px;letter-spacing:.06em;
+    text-decoration:none;cursor:pointer;
+  }
+  .ghost-btn:hover{background:rgba(244,238,226,.1)}
+  .ghost-btn.danger{color:#e6b3b3;border-color:rgba(230,179,179,.35)}
+
+  .main{flex:1;min-width:0;max-width:1240px;margin:0 auto;padding:26px 30px 56px}
+  .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+  .page-title h1{margin:0;font-size:22px;font-weight:600;letter-spacing:.14em}
+  .page-title p{margin:4px 0 0;font-size:12px;letter-spacing:.05em;color:var(--muted)}
+  .page-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .clock-text{font-size:11.5px;letter-spacing:.02em;color:#a39784;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .outline-btn{
+    padding:6px 14px;border:1px solid var(--line);border-radius:999px;
+    background:transparent;color:#6d6353;
+    font-family:inherit;font-size:12.5px;letter-spacing:.05em;cursor:pointer;
+  }
+  .outline-btn:hover{border-color:var(--ink);color:var(--ink)}
+  .view{animation:viewIn .28s ease}
+  @keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .view > .panel:first-child{margin-top:0}
+
+  .stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .stat-card{
+    padding:17px 18px;border:1px solid var(--line);border-radius:14px;
+    background:var(--paper-2);box-shadow:0 8px 24px rgba(70,50,20,.05);
+  }
+  .stat-label{font-size:12px;letter-spacing:.14em;color:var(--muted)}
+  .stat-value{margin:4px 0 2px;font-size:clamp(24px,3vw,32px);font-weight:600;letter-spacing:.04em;line-height:1.25}
+  .stat-sub{font-size:11.5px;color:#a39784;letter-spacing:.02em}
+  .stat-card.warn .stat-value{color:var(--red)}
+
+  .panel{
+    margin-top:18px;padding:20px 22px;
+    border:1px solid var(--line);border-radius:16px;
+    background:var(--paper-2);box-shadow:0 10px 28px rgba(70,50,20,.05);
+  }
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .panel-head h2{margin:0;font-size:15.5px;font-weight:600;letter-spacing:.12em}
+  .panel-head .meta{font-size:12px;color:var(--muted);letter-spacing:.03em}
+  .panel-note{margin:12px 0 0;font-size:11.5px;line-height:1.8;color:#9a8f7c}
+  .panel-note.saved-note{margin-top:10px;color:#8a6d3b}
+  .panel-note.saved-note.saved{color:var(--jade)}
+
+  .nav-module{display:flex;flex-direction:column;gap:3px;padding:2px 0 8px}
+  .nav-module-head{
+    display:flex;align-items:center;gap:8px;width:100%;
+    padding:8px 10px;border:0;border-radius:9px;
+    background:none;font-family:inherit;text-align:left;cursor:pointer;
+    transition:background .18s ease;
+  }
+  .nav-module-head:hover{background:rgba(244,238,226,.08)}
+  .nav-module.is-active .nav-module-head{background:rgba(244,238,226,.08)}
+  .nav-module-seal{
+    width:22px;height:22px;flex:none;display:grid;place-items:center;
+    border-radius:6px;background:rgba(244,238,226,.12);color:#e8ddca;font-size:12px;
+    transition:background .18s ease,color .18s ease;
+  }
+  .nav-module.is-active .nav-module-seal{background:var(--red);color:#fdf8ee}
+  .nav-module-name{font-size:12.5px;font-weight:600;letter-spacing:.14em;color:#d9cdb8}
+  .nav-module.is-active .nav-module-name{color:#f4eee2}
+  .nav-status{
+    margin-left:auto;padding:1px 7px;border-radius:999px;
+    background:rgba(47,107,79,.28);color:#a7d8bd;
+    font-size:10px;letter-spacing:.04em;
+  }
+  .nav-module-main{
+    display:flex;align-items:center;gap:8px;flex:1;min-width:0;
+    padding:0;border:0;background:none;font-family:inherit;
+    text-align:left;color:inherit;cursor:pointer;
+  }
+  .nav-module-main:focus-visible{outline:2px solid rgba(244,238,226,.4);outline-offset:2px;border-radius:6px}
+  .nav-module-toggle{
+    flex:none;width:22px;height:22px;display:grid;place-items:center;
+    border:0;border-radius:6px;background:none;color:#8c8271;
+    font-family:inherit;font-size:9px;line-height:1;cursor:pointer;
+    transition:transform .24s ease,color .18s ease,background .18s ease;
+  }
+  .nav-module-toggle:hover{background:rgba(244,238,226,.1);color:#d9cdb8}
+  .nav-module.open .nav-module-toggle{transform:rotate(90deg);color:#d9cdb8}
+  .nav-drawer{
+    display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;
+    transition:grid-template-rows .26s ease,opacity .2s ease,visibility .26s ease;
+  }
+  .nav-drawer-inner{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:3px}
+  .nav-module.open .nav-drawer{grid-template-rows:1fr;opacity:1;visibility:visible}
+  .nav-sub{padding-left:20px}
+  .nav-sub .nav-index{width:16px}
+  .nav-future{opacity:.38;cursor:default;font-size:12px;letter-spacing:.08em}
+  .nav-future:hover{background:transparent;color:#c3b8a6}
+
+  .crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:3px;font-size:11px;letter-spacing:.08em;color:#a39784}
+  .crumb a{color:#8b8172;text-decoration:none}
+  .crumb a:hover{color:var(--red)}
+  .crumb span{color:#b3a790}
+
+  .module-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+  .module-card{
+    display:flex;flex-direction:column;gap:12px;
+    padding:18px;border:1px solid var(--line);border-radius:14px;
+    background:#fffdf8;box-shadow:0 6px 18px rgba(70,50,20,.04);
+    cursor:pointer;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+  }
+  .module-card:hover{transform:translateY(-1px);border-color:#c9b58f;box-shadow:0 10px 24px rgba(70,50,20,.08)}
+  .module-card-head{display:flex;align-items:center;gap:12px}
+  .module-seal{
+    width:42px;height:42px;flex:none;display:grid;place-items:center;
+    border-radius:10px;background:var(--red);color:#fdf8ee;font-size:21px;
+    box-shadow:0 6px 16px rgba(156,43,43,.2);
+  }
+  .module-title{flex:1;min-width:0}
+  .module-name{margin:0;font-size:17px;font-weight:600;letter-spacing:.12em}
+  .module-desc{margin:3px 0 0;font-size:12px;line-height:1.7;color:#8b8172;word-break:break-word}
+  .status-pill{
+    flex:none;padding:2px 9px;border-radius:999px;
+    background:#e6f2ea;color:var(--jade);font-size:10.5px;letter-spacing:.04em;
+  }
+  .status-pill.offline{background:#f3dede;color:var(--red)}
+  .module-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .module-stat{padding:9px 10px;border:1px solid #ede4d5;border-radius:9px;background:#faf5e9}
+  .module-stat span{display:block;font-size:10.5px;letter-spacing:.06em;color:#9a8f7c}
+  .module-stat strong{display:block;margin-top:1px;font-size:15px;font-weight:600;color:#4f463a;word-break:break-word}
+  .module-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:auto}
+  .module-actions .ghost-small{display:inline-flex;align-items:center;text-decoration:none}
+
+  .security-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .security-chip{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:5px 11px;border:1px solid #e0d4bd;border-radius:999px;
+    background:#faf5e9;font-size:11.5px;color:#6d6353;
+  }
+  .security-chip .dot{width:6px;height:6px;flex:none;border-radius:50%;background:var(--jade)}
+  .security-chip.warn{border-color:#e7c7a0;background:#fbf3e2;color:#8a6d3b}
+  .security-chip.warn .dot{background:var(--gold)}
+  .security-chip.bad{border-color:#e0bcbc;background:#fdf1f1;color:var(--red)}
+  .security-chip.bad .dot{background:var(--red)}
+
+  .deploy-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .deploy-item{padding:11px 12px;border:1px solid var(--line-2);border-radius:10px;background:#faf5e9}
+  .deploy-item span{display:block;font-size:10.5px;letter-spacing:.08em;color:#9a8f7c}
+  .deploy-item strong{display:block;margin-top:2px;font-size:13px;font-weight:600;color:#4f463a;word-break:break-word}
+  .deploy-warnings{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .deploy-warning{
+    padding:8px 11px;border:1px solid #e7c7a0;border-radius:9px;
+    background:#fbf3e2;font-size:11.5px;line-height:1.7;color:#8a6d3b;
+  }
+  .deploy-warning.safe{border-color:#cfe3d7;background:#f1f8f3;color:var(--jade)}
+  .check-list{display:flex;flex-direction:column;gap:6px}
+
+  .chart{display:flex;align-items:flex-end;gap:10px;height:178px;padding:8px 4px 0}
+  .chart-col{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px}
+  .chart-count{font-size:11px;color:var(--muted)}
+  .chart-bar{
+    width:100%;max-width:44px;min-height:4px;border-radius:5px 5px 0 0;
+    background:linear-gradient(180deg,#b48a4a,#8a6d3b);
+    transition:height .35s ease;
+  }
+  .chart-label{font-size:11px;color:#a89b85;letter-spacing:.02em}
+
+  .user-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
+  .user-toolbar input{
+    width:200px;padding:7px 11px;border:1px solid var(--line);border-radius:8px;
+    background:#fffdf8;color:var(--ink);font-family:inherit;font-size:12.5px;outline:none;
+  }
+  .user-toolbar input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(138,109,59,.1)}
+  .user-page{font-size:11.5px;color:#8b8172;letter-spacing:.03em}
+  .table-wrap{overflow-x:auto;border:1px solid var(--line-2);border-radius:10px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;white-space:nowrap}
+  th{
+    padding:9px 12px;text-align:left;font-weight:600;font-size:11.5px;
+    letter-spacing:.08em;color:#7d715f;background:#f5eee0;border-bottom:1px solid var(--line);
+  }
+  td{padding:9px 12px;border-bottom:1px solid #ede4d5;color:#4f463a}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:#faf5e9}
+  td.mono,.mono{font-family:Consolas,"Courier New",monospace;font-size:11.5px;color:#8b8172}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10.5px;letter-spacing:.04em}
+  .badge.admin{background:#f3dede;color:var(--red)}
+  .badge.user{background:#eee5d3;color:#6d6353}
+  .badge.active{background:#e6f2ea;color:var(--jade)}
+  .badge.banned{background:#f3dede;color:var(--red)}
+  .empty-row td{text-align:center;color:#a89b85;padding:24px 12px;letter-spacing:.08em}
+
+  .password-cell{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .password-missing{color:#a89b85;font-size:11.5px}
+  .quota-cell{display:flex;align-items:center;gap:6px}
+  .quota-cell input{
+    width:58px;padding:5px 7px;border:1px solid var(--line);border-radius:8px;
+    background:#fffdf8;color:var(--ink);font-family:inherit;font-size:12px;text-align:center;outline:none;
+  }
+  .quota-cell input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(138,109,59,.1)}
+  .quota-save{
+    padding:4px 9px;border:1px solid var(--line);border-radius:999px;
+    background:transparent;color:#6d6353;font-family:inherit;font-size:11px;cursor:pointer;
+  }
+  .quota-save:hover{border-color:var(--ink);color:var(--ink)}
+  .user-actions{display:flex;gap:6px;flex-wrap:wrap}
+
+  .records-card{
+    width:min(900px,100%);max-height:88vh;display:flex;flex-direction:column;
+    border:1px solid var(--line);border-radius:16px;background:var(--paper-2);
+    box-shadow:0 24px 70px rgba(50,35,15,.28);overflow:hidden;
+  }
+  .records-head{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+    padding:20px 22px 14px;border-bottom:1px solid var(--line-2);
+  }
+  .records-head h3{margin:0;font-size:17px;font-weight:600;letter-spacing:.1em}
+  .records-head p{margin:4px 0 0;font-size:11.5px;color:#8b8172;letter-spacing:.02em}
+  .records-close{
+    width:30px;height:30px;flex:none;display:grid;place-items:center;
+    border:1px solid var(--line);border-radius:50%;background:transparent;
+    color:#8b8172;font-size:18px;line-height:1;cursor:pointer;
+  }
+  .records-close:hover{border-color:var(--ink);color:var(--ink)}
+  .records-list{padding:6px 22px 20px;overflow-y:auto}
+  .record-item{padding:14px 0;border-bottom:1px dashed var(--line-2)}
+  .record-item:last-child{border-bottom:0}
+  .record-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:11px;color:#9a8f7c}
+  .record-hex{font-size:13px;font-weight:600;letter-spacing:.06em;color:#4f463a}
+  .record-question{margin-top:6px;font-size:12.5px;line-height:1.7;color:#4f463a;word-break:break-word}
+  .record-detail{margin-top:2px;font-size:11.5px;color:#8b8172;word-break:break-word}
+  .record-analysis{
+    margin-top:8px;padding:10px 12px;border:1px solid var(--line-2);border-radius:9px;
+    background:#faf5e9;font-size:12px;line-height:1.78;color:#3f382f;
+    white-space:pre-wrap;word-break:break-word;max-height:300px;overflow-y:auto;
+  }
+  .record-analysis.empty{color:#a89b85}
+  .records-empty{padding:48px 0;text-align:center;font-size:12.5px;letter-spacing:.08em;color:#a89b85}
+
+  .log-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .log-filter select{
+    padding:6px 9px;border:1px solid var(--line);border-radius:8px;
+    background:#fffdf8;color:var(--ink);font-size:12px;outline:none;
+  }
+  .tiny-btn{
+    padding:6px 12px;border:1px solid var(--line);border-radius:999px;
+    background:transparent;color:#6d6353;font-size:12px;letter-spacing:.04em;cursor:pointer;
+  }
+  .tiny-btn:hover{border-color:var(--ink);color:var(--ink)}
+  .tiny-btn.danger{color:var(--red);border-color:#e0bcbc}
+  .log-list{max-height:460px;overflow-y:auto;border-top:1px dashed var(--line-2)}
+  .log-item{padding:10px 4px;border-bottom:1px dashed var(--line-2);font-size:12.5px}
+  .log-item:last-child{border-bottom:0}
+  .log-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:11px;color:#9a8f7c}
+  .level{padding:1px 7px;border-radius:999px;background:#eee5d3;color:#6d6353;font-size:10px;letter-spacing:.05em}
+  .level.warn{background:#f6e7c8;color:var(--gold)}
+  .level.error{background:#f5dada;color:var(--red)}
+  .log-tag{color:#6d6353;letter-spacing:.04em}
+  .log-device{color:#a89b85}
+  .log-msg{margin-top:3px;color:#3f382f;line-height:1.6;word-break:break-word}
+  .log-detail{margin-top:2px;font-size:11.5px;line-height:1.6;color:#8b8172;word-break:break-word}
+  .log-empty{padding:36px 0;text-align:center;font-size:12.5px;letter-spacing:.08em;color:#a89b85}
+
+  .sys-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .sys-item{padding:10px 12px;border:1px solid var(--line-2);border-radius:10px;background:#faf5e9}
+  .sys-item span{display:block;font-size:11px;letter-spacing:.08em;color:#9a8f7c}
+  .sys-item strong{display:block;margin-top:2px;font-size:13px;font-weight:600;color:#4f463a;word-break:break-word}
+
+  .network-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 12px}
+  .network-grid label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;letter-spacing:.06em;color:#7d715f}
+  .network-grid input[type=text],.network-grid input[type=number],.network-grid select,.network-grid textarea{
+    padding:9px 11px;border:1px solid var(--line);border-radius:9px;
+    background:#fffdf8;color:var(--ink);font-family:inherit;font-size:13px;outline:none;
+  }
+  .network-grid input:focus,.network-grid select:focus,.network-grid textarea:focus{
+    border-color:var(--gold);box-shadow:0 0 0 3px rgba(138,109,59,.1);
+  }
+  .network-grid textarea{resize:vertical;min-height:38px}
+  .network-grid input:disabled,.network-grid select:disabled,.network-grid textarea:disabled{
+    background:#f2ecdf;color:#5f5649;cursor:not-allowed;
+  }
+  .network-grid .wide{grid-column:1/-1}
+  .network-grid .switch-row{flex-direction:row;align-items:center;gap:8px;padding-top:22px;font-size:12.5px;color:#6d6353}
+  .network-grid .switch-row input{width:15px;height:15px;accent-color:var(--red)}
+  .network-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .lifecycle-row{
+    display:flex;align-items:center;gap:9px;padding:10px 12px;
+    border:1px solid var(--line-2);border-radius:10px;background:#faf5e9;
+    font-size:13px;color:#4f463a;cursor:pointer;
+  }
+  .lifecycle-row input{width:16px;height:16px;flex:none;accent-color:var(--red)}
+  .primary-small{
+    padding:8px 16px;border:1px solid var(--ink);border-radius:999px;
+    background:var(--ink);color:var(--paper);font-family:inherit;font-size:12.5px;letter-spacing:.05em;cursor:pointer;
+  }
+  .primary-small:hover{background:var(--ink-2)}
+  .ghost-small{
+    padding:8px 14px;border:1px solid var(--line);border-radius:999px;
+    background:transparent;color:#6d6353;font-family:inherit;font-size:12.5px;letter-spacing:.04em;cursor:pointer;
+  }
+  .ghost-small:hover{border-color:var(--ink);color:var(--ink)}
+
+  .llm-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 12px}
+  .llm-grid label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;letter-spacing:.06em;color:#7d715f}
+  .llm-grid input,.llm-grid select{
+    padding:9px 11px;border:1px solid var(--line);border-radius:9px;
+    background:#fffdf8;color:var(--ink);font-family:inherit;font-size:13px;outline:none;
+  }
+  .llm-grid input:focus,.llm-grid select:focus{
+    border-color:var(--gold);box-shadow:0 0 0 3px rgba(138,109,59,.1);
+  }
+  .llm-grid .wide{grid-column:1/-1}
+  .llm-test{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line-2)}
+  .llm-test label{display:block;margin-bottom:6px;font-size:11.5px;letter-spacing:.06em;color:#7d715f}
+  .llm-textarea{
+    width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;
+    background:#fffdf8;color:var(--ink);font-family:inherit;font-size:13px;line-height:1.7;
+    outline:none;resize:vertical;
+  }
+  .llm-textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(138,109,59,.1)}
+  .llm-result{
+    margin-top:12px;padding:12px 14px;border:1px solid var(--line-2);border-radius:10px;
+    background:#faf5e9;min-height:90px;max-height:280px;overflow:auto;
+    font-size:12.5px;line-height:1.8;color:#4f463a;white-space:pre-wrap;word-break:break-word;
+  }
+  .llm-result.error{color:var(--red);background:#fdf1f1;border-color:#e7c7c7}
+  .prompt-editor{
+    width:100%;min-height:360px;padding:13px 14px;border:1px solid var(--line);border-radius:10px;
+    background:#fffdf8;color:var(--ink);
+    font-family:Consolas,"Microsoft YaHei",monospace;font-size:12.5px;line-height:1.75;
+    outline:none;resize:vertical;
+  }
+  .prompt-editor:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(138,109,59,.1)}
+  .placeholder-table-wrap{
+    max-height:300px;overflow:auto;margin-bottom:12px;
+    border:1px solid var(--line-2);border-radius:10px;background:#fffdf8;
+  }
+  .placeholder-table{width:100%;border-collapse:collapse;font-size:12px;white-space:normal}
+  .placeholder-table th{
+    position:sticky;top:0;z-index:1;
+    padding:8px 10px;text-align:left;font-weight:600;font-size:11px;
+    letter-spacing:.08em;color:#7d715f;background:#f5eee0;
+    border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  .placeholder-table td{
+    padding:8px 10px;border-bottom:1px solid #ede4d5;color:#4f463a;
+    line-height:1.65;vertical-align:top;white-space:normal;
+  }
+  .placeholder-table tr:last-child td{border-bottom:0}
+  .placeholder-table tbody tr:hover{background:#faf5e9}
+  .placeholder-table .ph-code{
+    white-space:nowrap;font-family:Consolas,"Courier New",monospace;
+    font-size:11.5px;color:var(--red);
+  }
+  .placeholder-table .ph-meaning{color:#5d5448;word-break:break-word}
+  .placeholder-table .ph-sample{
+    font-family:Consolas,"Microsoft YaHei",monospace;
+    font-size:11.5px;color:#6d6353;word-break:break-word;
+  }
+
+  .test-results{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+  .test-head{font-size:11.5px;letter-spacing:.04em;color:#9a8f7c}
+  .test-item{display:flex;align-items:flex-start;gap:10px;padding:8px 11px;border:1px solid var(--line-2);border-radius:9px;background:#faf5e9;font-size:12px}
+  .test-state{flex:none;font-weight:600;color:var(--jade)}
+  .test-item.bad .test-state{color:var(--red)}
+  .test-name{flex:none;min-width:88px;font-weight:600;color:#4f463a}
+  .test-detail{color:#7d715f;word-break:break-all}
+  .network-guide{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .network-guide div{padding:11px 12px;border:1px dashed var(--line);border-radius:10px;background:#faf5e9}
+  .network-guide h3{margin:0 0 4px;font-size:12px;letter-spacing:.06em;color:#5d5448}
+  .network-guide p{margin:0;font-size:11.5px;line-height:1.7;color:#8b8172}
+  .code-block{
+    margin:12px 0 0;padding:10px 12px;border-radius:9px;background:#2d2822;color:#e8ddca;
+    font-family:Consolas,"Courier New",monospace;font-size:11px;line-height:1.6;
+    overflow-x:auto;white-space:pre-wrap;word-break:break-all;
+  }
+
+  .reset-overlay{
+    position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;
+    padding:20px;background:rgba(30,25,20,.45);backdrop-filter:blur(3px);
+  }
+  .reset-card{
+    width:min(420px,100%);padding:24px;
+    border:1px solid var(--line);border-radius:16px;background:var(--paper-2);
+    box-shadow:0 24px 70px rgba(50,35,15,.28);
+  }
+  .reset-card h3{margin:0 0 10px;font-size:17px;font-weight:600;letter-spacing:.1em}
+  .reset-card p{margin:0 0 10px;font-size:12.5px;color:#7d715f}
+  .temp-row{display:flex;gap:8px;margin-bottom:10px}
+  .temp-row input{
+    flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;
+    background:#fffdf8;font-family:Consolas,"Courier New",monospace;font-size:14px;color:var(--red);letter-spacing:.04em;
+  }
+
+  .toast{
+    position:fixed;left:50%;bottom:28px;z-index:80;
+    max-width:calc(100vw - 40px);
+    padding:10px 20px;border-radius:18px;
+    background:rgba(36,31,26,.94);color:var(--paper);
+    font-size:12.5px;letter-spacing:.05em;text-align:center;
+    opacity:0;pointer-events:none;transform:translate(-50%,12px);
+    transition:opacity .22s ease,transform .22s ease;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:900px){
+    .admin-shell{display:block}
+    .sidebar{position:static;width:auto;height:auto;padding:14px 16px 10px}
+    .brand{padding:0 2px 10px;border-bottom:0}
+    .side-nav{
+      flex-direction:row;flex-wrap:wrap;align-items:center;
+      gap:6px;flex:none;padding:8px 0 4px;overflow:visible;
+    }
+    .nav-label{display:none}
+    .nav-item{flex:none;padding:8px 12px;font-size:12.5px;white-space:nowrap}
+    .nav-index{display:none}
+    .nav-module,.nav-drawer-inner{display:contents}
+    .nav-drawer{display:contents;opacity:1;visibility:visible}
+    .nav-module-head{display:none}
+    .nav-sub{padding-left:0}
+    .nav-future{display:none}
+    .side-foot{flex-direction:row;align-items:center;justify-content:flex-end;gap:8px;padding-top:8px;border-top:1px solid rgba(244,238,226,.12)}
+    .side-foot .admin-chip{display:none}
+    .main{max-width:none;padding:20px 16px 44px}
+    .stat-grid{grid-template-columns:repeat(2,1fr)}
+    .sys-grid{grid-template-columns:repeat(2,1fr)}
+    .network-grid{grid-template-columns:repeat(2,1fr)}
+    .llm-grid{grid-template-columns:repeat(2,1fr)}
+    .network-guide{grid-template-columns:1fr}
+    .module-grid{grid-template-columns:1fr}
+    .deploy-summary{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:700px){
+    .table-wrap.responsive{overflow:visible;border:0;background:transparent}
+    .table-wrap.responsive table{width:100%;min-width:0;white-space:normal}
+    .table-wrap.responsive thead{display:none}
+    .table-wrap.responsive tbody{display:flex;flex-direction:column;gap:10px}
+    .table-wrap.responsive tbody tr{
+      display:block;padding:10px 12px;
+      border:1px solid var(--line-2);border-radius:10px;background:#fffdf8;
+    }
+    .table-wrap.responsive tbody tr:hover{background:#fffdf8}
+    .table-wrap.responsive td{
+      display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+      padding:5px 0;border:0;white-space:normal;font-size:12.5px;
+    }
+    .table-wrap.responsive td::before{
+      content:attr(data-label);flex:none;
+      color:#9a8f7c;font-size:11px;letter-spacing:.06em;
+    }
+    .table-wrap.responsive td:first-child{padding-top:0}
+    .table-wrap.responsive td:last-child{padding-bottom:0}
+    .table-wrap.responsive .password-cell{
+      max-width:none;word-break:break-all;text-align:right;
+    }
+    .table-wrap.responsive .quota-cell{justify-content:flex-end}
+    .table-wrap.responsive .user-actions{justify-content:flex-end}
+    .table-wrap.responsive .empty-row{
+      display:block;padding:0;border:0;background:transparent;
+    }
+    .table-wrap.responsive .empty-row td{
+      display:block;padding:24px 0;text-align:center;color:#a89b85;
+    }
+    .table-wrap.responsive .empty-row td::before{display:none}
+  }
+  @media (max-width:560px){
+    .main{padding:18px 14px 44px}
+    .stat-grid{grid-template-columns:1fr 1fr}
+    .stat-card{padding:14px}
+    .panel{padding:16px}
+    .brand p{display:none}
+    .chart{gap:5px;height:150px}
+    .sys-grid{grid-template-columns:1fr}
+    .network-grid{grid-template-columns:1fr}
+    .llm-grid{grid-template-columns:1fr}
+    .prompt-editor{min-height:300px}
+    .network-grid .switch-row{padding-top:0}
+    .admin-chip{display:none}
+    .page-title h1{font-size:19px}
+    .page-actions{width:100%;justify-content:space-between}
+    .deploy-summary{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<div class="login-shell" id="loginView">
+  <div class="login-card">
+    <div class="admin-seal">枢</div>
+    <h1>中枢</h1>
+    <p class="sub">管理端 · 服务器本机入口</p>
+    <p class="login-msg" id="loginMsg" role="status" aria-live="polite">
+      请在服务器本机打开「天枢 · 综合管理器」，完成超管密码验证后点击「打开管理端」。
+    </p>
+    <p class="login-hint">网页端不再提供超管登录，也不接受普通用户账户密码。</p>
+    <a class="back-link" href="/">← 返回中枢</a>
+  </div>
+</div>
+
+<div class="admin-shell" id="dashboardView" hidden>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="seal-sm">枢</div>
+      <div>
+        <h1>中枢</h1>
+        <p>统一模块控制台</p>
+      </div>
+    </div>
+
+    <nav class="side-nav" id="sideNav" aria-label="中枢模块导航"></nav>
+
+    <div class="side-foot">
+      <span class="admin-chip">超管 · <strong id="adminName"></strong></span>
+      <div class="side-actions">
+        <a href="/" class="ghost-btn" target="_blank" rel="noopener">返回天枢</a>
+        <button id="btnLogout" class="ghost-btn danger" type="button">退出</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="page-head">
+      <div class="page-title">
+        <div class="crumb" id="crumb"></div>
+        <h1 id="pageTitle">中枢</h1>
+        <p id="pageSub">选择大模块进入对应管理界面</p>
+      </div>
+      <div class="page-actions">
+        <span class="clock-text" id="adminClock" aria-label="北京时间"></span>
+        <button id="btnRefresh" class="outline-btn" type="button">刷新数据</button>
+      </div>
+    </header>
+
+    <section class="view" data-view="hub">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>模块矩阵</h2>
+          <span class="meta">点击大模块进入对应总览</span>
+        </div>
+        <div class="module-grid" id="moduleGrid"></div>
+      </section>
+    </section>
+
+    <section class="view" data-view="overview" hidden>
+      <section class="stat-grid" id="hubStatGrid"></section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>网站运行状态</h2>
+          <span class="meta" id="siteStatusMeta">实时服务状态</span>
+        </div>
+        <div class="sys-grid" id="siteStatusGrid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>API 状态</h2>
+          <span class="meta" id="apiStatusMeta">大模型接入</span>
+        </div>
+        <div class="sys-grid" id="apiStatusGrid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>中枢安全</h2>
+          <span class="meta" id="hubSecurityMeta">上线前自检</span>
+        </div>
+        <div class="security-strip" id="hubSecurity"></div>
+      </section>
+    </section>
+
+    <section class="view" data-view="deploy" hidden>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>公网入口</h2>
+          <span class="meta" id="deployNetState">未配置</span>
+        </div>
+        <div class="deploy-summary" id="deploySummary"></div>
+        <div class="network-actions">
+          <button id="btnDeployEditNet" class="ghost-small" type="button">查看公网配置（只读）</button>
+          <button id="btnDeployTestNet" class="ghost-small" type="button">测试公网连通</button>
+        </div>
+        <p class="panel-note">公网配置只读展示。修改请到服务器本机打开「天枢 · 综合管理器 → 网络与公网」，网页后台不再提供保存入口。HTTPS 由 Python 服务内置 TLS 直接监听，端口可在管理器修改；真正对外开放还需要服务器防火墙、安全组与 DNS 配合。</p>
+        <div class="test-results" id="deployTestResults"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>监控台生命周期（固定规则）</h2>
+          <span class="meta">不可修改</span>
+        </div>
+        <label class="lifecycle-row">
+          <span>关闭图形管理器窗口：固定最小化到任务栏托盘，不结束网站服务。</span>
+        </label>
+        <label class="lifecycle-row">
+          <span>右键托盘图标 → 彻底退出：结束管理器、Python 服务和全部相关进程。</span>
+        </label>
+        <p class="panel-note">该规则写死在程序中，本页和配置文件都不能修改。关闭网页标签页不会影响服务。</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>服务器环境</h2>
+          <span class="meta">当前运行实例</span>
+        </div>
+        <div class="sys-grid" id="deployEnvGrid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>安全自检</h2>
+          <span class="meta" id="deployCheckMeta"></span>
+        </div>
+        <div class="deploy-warnings" id="deployWarnings"></div>
+        <div class="check-list" id="deployChecks"></div>
+        <p class="panel-note">自检以当前访问方式为准：本地直连当前服务端口会显示 HTTP；通过域名 HTTPS 访问时才是生产状态。</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>启动参数</h2>
+          <span class="meta">迁移到服务器时直接复用</span>
+        </div>
+        <p class="panel-note">以下参数不包含超管密码与大模型 API Key：超管凭证由服务器本机综合管理器首次启动时设置（也可用 python superadmin.py 重置），API Key 在「大模型」模块中填写。</p>
+        <pre class="code-block" id="deployParams"></pre>
+        <div class="network-actions">
+          <button id="btnCopyDeploy" class="ghost-small" type="button">复制启动参数</button>
+        </div>
+      </section>
+    </section>
+
+    <section class="view" data-view="tianshu-overview" hidden>
+      <section class="stat-grid" id="statGrid"></section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>近七日访问量</h2>
+          <span class="meta" id="chartMeta"></span>
+        </div>
+        <div class="chart" id="viewChart"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>系统信息</h2>
+          <span class="meta">服务端运行状态</span>
+        </div>
+        <div class="sys-grid" id="sysGrid"></div>
+      </section>
+    </section>
+
+    <section class="view" data-view="tianshu-logs" hidden>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>访问日志</h2>
+          <span class="meta" id="visitCount"></span>
+        </div>
+        <div class="table-wrap responsive">
+          <table>
+            <thead><tr><th>时间</th><th>设备</th><th>IP</th><th>路径</th></tr></thead>
+            <tbody id="visitBody"></tbody>
+          </table>
+        </div>
+        <p class="panel-note">记录前台页面访问，保留最近 90 天。</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>后台日志</h2>
+          <div class="log-filter">
+            <select id="logFilter" aria-label="日志级别筛选">
+              <option value="all">全部级别</option>
+              <option value="ERROR">ERROR</option>
+              <option value="WARN">WARN</option>
+              <option value="INFO">INFO</option>
+            </select>
+            <button id="btnClearLogs" class="tiny-btn danger" type="button">清空日志</button>
+          </div>
+        </div>
+        <div class="log-list" id="logList"></div>
+        <p class="panel-note" id="logCount"></p>
+      </section>
+    </section>
+
+    <section class="view" data-view="tianshu-llm" hidden>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>模型 API</h2>
+          <span class="meta" id="llmStatus">未配置</span>
+        </div>
+        <div class="llm-grid">
+          <label for="llmProvider">服务商
+            <select id="llmProvider">
+              <option value="deepseek">DeepSeek</option>
+              <option value="doubao">豆包 · 火山方舟</option>
+              <option value="custom">自定义 OpenAI 兼容</option>
+            </select>
+          </label>
+          <label for="llmBaseUrl">API 地址
+            <input id="llmBaseUrl" type="text" autocomplete="off" placeholder="https://api.deepseek.com/v1">
+          </label>
+          <label for="llmModel">模型 / 接入点 ID
+            <input id="llmModel" type="text" autocomplete="off" placeholder="deepseek-chat 或豆包接入点 ID">
+          </label>
+          <label class="wide" for="llmApiKey">API Key
+            <input id="llmApiKey" type="password" autocomplete="off" placeholder="sk-...">
+          </label>
+        </div>
+        <div class="network-actions">
+          <button id="btnSaveLlm" class="primary-small" type="button">保存 API 配置</button>
+          <button id="btnTestLlm" class="ghost-small" type="button">调用测试</button>
+        </div>
+        <p class="panel-note saved-note" id="llmSavedNote">API 配置：尚未保存</p>
+        <p class="panel-note">服务端调用 OpenAI 兼容的 /chat/completions 接口。DeepSeek 可直接填 deepseek-chat；豆包请在火山方舟控制台填写接入点 ID 或模型名称。保存或测试时会自动清理 API Key 中的空格、换行和隐藏字符。API Key 仅保存在本机主数据库（logs.db），不会发送到用户前台；服务端调用大模型强制使用 HTTPS（本机回环地址除外）。用户端「AI 解卦」为服务端单轮独立调用，每人每日次数可在「用户管理」中单独设置（默认 5 次），两次间隔至少 20 秒；AI 回答会写入本机问卦记录库，每人最多保留 100 条。</p>
+        <div class="llm-test">
+          <label for="llmPrompt">测试提示词</label>
+          <textarea id="llmPrompt" class="llm-textarea" rows="5">请用一句话介绍你自己。</textarea>
+          <div class="llm-result" id="llmResult">尚未调用</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>问卦提示词</h2>
+          <span class="meta">保存后对所有用户立即生效</span>
+        </div>
+        <p class="panel-note">用户点击「AI 解卦」或「复制 AI 解析资料」时使用此模板。下方对照表列出全部占位符的中文含义与对照范本；解卦时花括号占位符会替换为当前卦象的真实数据，未识别的占位符将原样保留。</p>
+        <div class="placeholder-table-wrap">
+          <table class="placeholder-table">
+            <thead>
+              <tr><th>占位符</th><th>含义</th><th>对照范本（示例值）</th></tr>
+            </thead>
+            <tbody id="placeholderBody"></tbody>
+          </table>
+        </div>
+        <textarea id="promptTemplate" class="prompt-editor" spellcheck="false"></textarea>
+        <div class="network-actions">
+          <button id="btnSavePrompt" class="primary-small" type="button">保存提示词</button>
+          <button id="btnResetPrompt" class="ghost-small" type="button">恢复默认</button>
+        </div>
+        <p class="panel-note" id="promptStatus"></p>
+      </section>
+    </section>
+
+    <section class="view" data-view="tianshu-network" hidden>
+      <section class="panel" id="networkPanel">
+        <div class="panel-head">
+          <h2>公网接入（只读）</h2>
+          <span class="meta" id="networkMeta">未配置</span>
+        </div>
+        <p class="panel-note" style="margin-top:0">修改入口只有一处：服务器本机的「天枢 · 综合管理器 → 网络与公网」。本页仅用于查看，保存接口已在服务端禁用。</p>
+        <div class="network-grid">
+          <label for="netHost">对外域名 / 公网 IP
+            <input id="netHost" type="text" maxlength="200" placeholder="example.com 或 1.2.3.4" disabled>
+          </label>
+          <label for="netPort">公网端口
+            <input id="netPort" type="number" min="1" max="65535" step="1" disabled>
+          </label>
+          <label for="netProtocol">协议
+            <select id="netProtocol" disabled>
+              <option value="http">http</option>
+              <option value="https">https</option>
+            </select>
+          </label>
+          <label for="netEntry">入口方式
+            <input id="netEntry" type="text" disabled>
+          </label>
+          <label class="switch-row" for="netEnabled">
+            <input id="netEnabled" type="checkbox" disabled> 启用公网访问
+          </label>
+          <label class="wide" for="netNote">备注 / 路由器信息
+            <textarea id="netNote" rows="2" maxlength="500" placeholder="例如：路由器型号、端口转发备注" disabled></textarea>
+          </label>
+        </div>
+        <div class="network-actions">
+          <button id="btnTestNetwork" class="ghost-small" type="button">测试连通性</button>
+          <button id="btnCopyForward" class="ghost-small" type="button">复制端口转发参数</button>
+          <button id="btnDownloadFirewall" class="ghost-small" type="button">下载防火墙脚本</button>
+        </div>
+        <p class="panel-note" id="networkLocal"></p>
+        <div class="security-strip" id="listenStatus" style="margin-top:12px"></div>
+        <div class="test-results" id="testResults"></div>
+        <div class="network-guide">
+          <div><h3>1. 本机修改</h3><p>公网地址、端口、协议与运行模式只能在服务器本机的「综合管理器 → 网络与公网」修改。</p></div>
+          <div><h3>2. 重启生效</h3><p>本机保存后会自动重启服务；网页后台不提供保存按钮。</p></div>
+          <div><h3>3. 放行端口</h3><p>云服务器安全组放行实际服务端口；路由器端口转发：<span id="forwardText">外部端口 → 内网 IP:当前端口</span></p></div>
+          <div><h3>4. 测试连通</h3><p>点「测试连通性」，全部显示「通过」即已上线。HTTPS 由 Python 服务内置 TLS 提供。</p></div>
+        </div>
+        <pre class="code-block" id="firewallCommand"></pre>
+        <p class="panel-note">安全策略：非本机访问时，登录、注册、AI 解卦与全部后台管理接口只允许 HTTPS。证书优先级为「正式证书（申请/导入）> 备用自签名」。自签名只会在没有正式证书或临时测试时使用，并且需要在本机综合管理器中连续两次确认；正式证书生效后不会再自动降级为自签名。</p>
+      </section>
+    </section>
+
+    <section class="view" data-view="tianshu-users" hidden>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>注册用户</h2>
+          <span class="meta" id="userCount"></span>
+        </div>
+        <div class="user-toolbar">
+          <input id="userSearch" type="text" maxlength="40" placeholder="搜索用户名">
+          <button id="btnUserSearch" class="tiny-btn" type="button">搜索</button>
+          <button id="btnUserPrev" class="tiny-btn" type="button">上一页</button>
+          <span class="user-page" id="userPageInfo"></span>
+          <button id="btnUserNext" class="tiny-btn" type="button">下一页</button>
+        </div>
+        <div class="table-wrap responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>用户名</th><th>角色</th><th>状态</th><th>注册时间</th><th>最近登录</th><th>密码</th><th>每日次数</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="userBody"></tbody>
+          </table>
+        </div>
+        <p class="panel-note">普通用户密码只保存 PBKDF2 校验哈希；本机可逆副本仅用于服务器本机受控场景，使用 Windows DPAPI 加密，网页管理端永远不会返回明文。超管账户独立保存在 superadmin.vault，只保存 PBKDF2 单向哈希；用户库不保留超管占位行。每日询问次数按北京时间 00:00 自动重置，默认 5 次，可按用户单独调整。封禁按用户名生效，不涉及 IP；封禁后立即清除该用户全部会话，登录会被服务端拒绝，无法通过修改前端页面绕过；超管账户不可封禁。</p>
+      </section>
+    </section>
+  </main>
+</div>
+
+<div class="reset-overlay" id="resetOverlay" hidden>
+  <div class="reset-card" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+    <h3 id="resetTitle">临时密码</h3>
+    <p id="resetUserText"></p>
+    <div class="temp-row">
+      <input id="tempPassword" type="text" readonly>
+      <button id="btnCopyTemp" class="primary-small" type="button">复制</button>
+    </div>
+    <p>临时密码只在此处显示一次，请立即复制。网页管理端不会再次显示密码；请通过安全渠道转交用户，并提醒其尽快修改。</p>
+    <button id="btnCloseReset" class="ghost-small" type="button">关闭</button>
+  </div>
+</div>
+
+<div class="reset-overlay" id="recordsOverlay" hidden>
+  <div class="records-card" role="dialog" aria-modal="true" aria-labelledby="recordsTitle">
+    <header class="records-head">
+      <div>
+        <h3 id="recordsTitle">问卦记录</h3>
+        <p id="recordsMeta"></p>
+      </div>
+      <button id="btnCloseRecords" class="records-close" type="button" aria-label="关闭问卦记录">×</button>
+    </header>
+    <div class="records-list" id="recordsList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const API = '/api';
+const HUB_VIEWS = [
+  { id: 'hub', slug: 'hub', name: '模块入口', index: '一', title: '中枢', sub: '选择大模块进入对应管理界面' },
+  { id: 'overview', slug: 'overview', name: '总览', index: '二', title: '中枢总览', sub: '网站运行状态与 API 状态' },
+  { id: 'deploy', slug: 'deploy', name: '部署与安全', index: '三', title: '部署与安全', sub: '公网入口、服务器环境与上线前自检' }
+];
+
+// 模块列表由 /api/v1/modules 动态加载；删除或禁用模块后导航与卡片自动消失。
+let MODULES = [];
+
+const VIEWS = {};
+const VIEW_HASH = {};
+HUB_VIEWS.forEach(view => {
+  VIEWS[view.id] = Object.assign({}, view, { moduleId: '', moduleName: '中枢' });
+  VIEW_HASH[view.id] = '#/' + view.slug;
+});
+MODULES.forEach(module => {
+  (module.views || []).forEach(view => {
+    VIEWS[view.id] = Object.assign({}, view, { moduleId: module.id, moduleName: module.name });
+    VIEW_HASH[view.id] = '#/' + module.id + '/' + view.slug;
+  });
+});
+
+let admin = null;
+let currentView = 'hub';
+let cachedLogs = [];
+let cachedLogsTotal = 0;
+let logLimit = 200000;
+const userState = { q: '', offset: 0, limit: 20, total: 0 };
+let localNetwork = null;
+let localListen = null;
+let localEntry = 'direct';
+
+const $ = id => document.getElementById(id);
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (error) {}
+
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.left = '-9999px';
+    document.body.appendChild(area);
+    area.select();
+    const copied = document.execCommand('copy');
+    area.remove();
+    return copied;
+  } catch (error) {
+    return false;
+  }
+}
+
+async function api(path, options = {}) {
+  const opts = Object.assign({ cache: 'no-store' }, options);
+  if (opts.body && !opts.headers) {
+    opts.headers = { 'Content-Type': 'application/json' };
+  }
+  const res = await fetch(API + path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    const error = new Error(data.error || ('请求失败 ' + res.status));
+    error.status = res.status;
+    throw error;
+  }
+  return data;
+}
+
+function showToast(message) {
+  const el = $('toast');
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function showLogin(message) {
+  admin = null;
+  document.title = '中枢 · 统一控制台';
+  $('dashboardView').hidden = true;
+  $('loginView').hidden = false;
+  const msg = $('loginMsg');
+  msg.textContent = message || '请在服务器本机综合管理器点击「打开管理端」进入。';
+  msg.classList.toggle('ok', /退出|成功/.test(message || ''));
+}
+
+function showDashboard() {
+  $('loginView').hidden = true;
+  $('dashboardView').hidden = false;
+}
+
+function setModuleOpen(group, open) {
+  if (!group) return;
+  group.classList.toggle('open', open);
+  const toggle = group.querySelector('.nav-module-toggle');
+  if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+function toggleModuleDrawer(group) {
+  const willOpen = !group.classList.contains('open');
+  if (willOpen) {
+    document.querySelectorAll('.nav-module.open').forEach(other => {
+      if (other !== group) setModuleOpen(other, false);
+    });
+  }
+  setModuleOpen(group, willOpen);
+}
+
+function syncModuleDrawers(view) {
+  const meta = VIEWS[view];
+  document.querySelectorAll('.nav-module').forEach(group => {
+    const active = !!(meta && meta.moduleId && group.dataset.module === meta.moduleId);
+    group.classList.toggle('is-active', active);
+    setModuleOpen(group, active);
+  });
+}
+
+function renderNav() {
+  const nav = $('sideNav');
+  nav.textContent = '';
+
+  const hubLabel = document.createElement('span');
+  hubLabel.className = 'nav-label';
+  hubLabel.textContent = '中枢';
+  nav.appendChild(hubLabel);
+  HUB_VIEWS.forEach(view => nav.appendChild(navLink(view, false)));
+
+  const networkLabel = document.createElement('span');
+  networkLabel.className = 'nav-label';
+  networkLabel.textContent = '核心子系统';
+  nav.appendChild(networkLabel);
+  const networkLink = document.createElement('a');
+  networkLink.className = 'nav-item';
+  networkLink.href = '/admin/network/gateway';
+  networkLink.textContent = '公网与网关（只读）';
+  nav.appendChild(networkLink);
+
+  const moduleLabel = document.createElement('span');
+  moduleLabel.className = 'nav-label';
+  moduleLabel.textContent = '接入模块';
+  nav.appendChild(moduleLabel);
+
+  MODULES.forEach(module => {
+    const group = document.createElement('div');
+    group.className = 'nav-module';
+    group.dataset.module = module.id;
+
+    const drawer = document.createElement('div');
+    drawer.className = 'nav-drawer';
+    drawer.id = 'nav-drawer-' + module.id;
+
+    const head = document.createElement('div');
+    head.className = 'nav-module-head';
+
+    const main = document.createElement('button');
+    main.type = 'button';
+    main.className = 'nav-module-main';
+    main.title = '进入' + module.name;
+    main.addEventListener('click', () => {
+      const first = module.views && module.views[0];
+      if (first) navigate(first.id);
+      else if (module.entry) window.open(module.entry, '_blank', 'noopener');
+    });
+    const seal = document.createElement('span');
+    seal.className = 'nav-module-seal';
+    seal.textContent = module.seal || module.name.slice(0, 1);
+    const name = document.createElement('span');
+    name.className = 'nav-module-name';
+    name.textContent = module.name;
+    main.append(seal, name);
+
+    const status = document.createElement('span');
+    status.className = 'nav-status';
+    status.textContent = module.statusText || '运行中';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'nav-module-toggle';
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-controls', drawer.id);
+    toggle.setAttribute('aria-label', '展开或收起' + module.name + '子模块');
+    toggle.title = '展开 / 收起' + module.name + '子模块';
+    toggle.textContent = '▸';
+    toggle.addEventListener('click', () => toggleModuleDrawer(group));
+    head.append(main, status, toggle);
+
+    const inner = document.createElement('div');
+    inner.className = 'nav-drawer-inner';
+    (module.views || []).forEach(view => inner.appendChild(navLink(view, true)));
+    drawer.appendChild(inner);
+
+    group.append(head, drawer);
+    nav.appendChild(group);
+  });
+
+  const future = document.createElement('span');
+  future.className = 'nav-item nav-future';
+  future.textContent = '更多模块接入中';
+  nav.appendChild(future);
+}
+
+function navLink(view, isSub) {
+  const link = document.createElement('a');
+  link.className = 'nav-item' + (isSub ? ' nav-sub' : '');
+  link.href = VIEW_HASH[view.id];
+  link.dataset.view = view.id;
+  const index = document.createElement('span');
+  index.className = 'nav-index';
+  index.textContent = view.index;
+  link.append(index, document.createTextNode(view.name));
+  return link;
+}
+
+function viewFromHash() {
+  const raw = location.hash.replace(/^#\/?/, '').replace(/\/+$/, '');
+  if (!raw) return 'hub';
+  const parts = raw.split('/');
+  if (parts.length === 1 && VIEWS[raw]) return raw;
+  const module = MODULES.find(item => item.id === parts[0]);
+  if (module) {
+    if (parts.length === 1 && module.views && module.views[0]) return module.views[0].id;
+    const view = (module.views || []).find(item => item.slug === parts[1]);
+    if (view) return view.id;
+  }
+  return 'hub';
+}
+
+function navigate(viewId) {
+  if (!VIEWS[viewId]) return;
+  const target = VIEW_HASH[viewId];
+  if (location.hash === target) setView(viewId);
+  else location.hash = target;
+}
+
+async function loadTianshuOverview() {
+  const data = await api('/admin/overview');
+  renderStats(data.overview);
+  renderChart(data.daily_views);
+  renderSystem(data.overview);
+}
+
+async function loadTianshuLogs() {
+  const level = $('logFilter').value;
+  const suffix = level === 'all' ? '' : '&level=' + encodeURIComponent(level);
+  const [overview, logs] = await Promise.all([
+    api('/admin/overview'),
+    api('/admin/logs?limit=1000' + suffix)
+  ]);
+  renderVisits(overview.recent_visits);
+  cachedLogs = logs.logs;
+  cachedLogsTotal = Number(logs.total) || 0;
+  logLimit = Number(logs.max_rows) || 200000;
+  renderLogs();
+}
+
+async function loadTianshuLlm() {
+  await loadLlmView();
+}
+
+async function loadTianshuNetwork() {
+  await loadNetwork();
+}
+
+async function loadTianshuUsers() {
+  const params = new URLSearchParams({
+    limit: String(userState.limit),
+    offset: String(userState.offset),
+    q: userState.q
+  });
+  const data = await api('/admin/users?' + params.toString());
+  userState.total = Number(data.total) || 0;
+  renderUsers(data.users);
+}
+
+const VIEW_LOADERS = {
+  hub: loadHub,
+  overview: loadOverview,
+  deploy: loadDeploy,
+  'tianshu-overview': loadTianshuOverview,
+  'tianshu-logs': loadTianshuLogs,
+  'tianshu-llm': loadTianshuLlm,
+  'tianshu-network': loadTianshuNetwork,
+  'tianshu-users': loadTianshuUsers
+};
+
+async function loadView(view, silent = false) {
+  const loader = VIEW_LOADERS[view];
+  if (!loader) return;
+  try {
+    await loader(silent);
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      showLogin('会话已失效，请从服务器本机综合管理器重新打开管理端。');
+      return;
+    }
+    if (!silent) showToast(error.message || '数据加载失败');
+  }
+}
+
+function renderBreadcrumb(meta) {
+  const crumb = $('crumb');
+  crumb.textContent = '';
+  if (!meta.moduleId) {
+    const root = document.createElement('span');
+    root.textContent = '中枢';
+    crumb.appendChild(root);
+    if (meta.id !== 'hub') {
+      const sep = document.createElement('span');
+      sep.textContent = '/';
+      const current = document.createElement('span');
+      current.textContent = meta.name;
+      crumb.append(sep, current);
+    }
+    return;
+  }
+
+  const hub = document.createElement('a');
+  hub.href = VIEW_HASH.hub;
+  hub.textContent = '中枢';
+  const sep = document.createElement('span');
+  sep.textContent = '/';
+
+  const moduleMeta = MODULES.find(item => item.id === meta.moduleId);
+  const firstView = moduleMeta && moduleMeta.views[0];
+  const module = document.createElement('a');
+  module.href = firstView ? VIEW_HASH[firstView.id] : VIEW_HASH.hub;
+  module.textContent = meta.moduleName;
+
+  const sep2 = document.createElement('span');
+  sep2.textContent = '/';
+  const current = document.createElement('span');
+  current.textContent = meta.name;
+  crumb.append(hub, sep, module, sep2, current);
+}
+
+function setView(view) {
+  if (!VIEWS[view]) view = 'hub';
+  currentView = view;
+
+  document.querySelectorAll('.nav-item').forEach(item => {
+    const active = item.dataset.view === view;
+    item.classList.toggle('active', active);
+    if (active) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
+  syncModuleDrawers(view);
+
+  document.querySelectorAll('.view').forEach(panel => {
+    panel.hidden = panel.dataset.view !== view;
+  });
+
+  const meta = VIEWS[view];
+  $('pageTitle').textContent = meta.title;
+  $('pageSub').textContent = meta.sub;
+  renderBreadcrumb(meta);
+  document.title = meta.id === 'hub' ? '中枢 · 统一控制台' : meta.title + ' · 中枢';
+  window.scrollTo({ top: 0, behavior: 'auto' });
+  return loadView(view);
+}
+
+function fmtDate(seconds) {
+  if (!seconds) return '—';
+  const d = new Date(seconds * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+    + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+function fmtLogTime(ms) {
+  if (!ms) return '—';
+  const d = new Date(ms);
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+    + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+
+function fmtDuration(seconds) {
+  const total = Math.max(0, Math.floor(seconds || 0));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  if (days > 0) return days + ' 天 ' + hours + ' 小时';
+  if (hours > 0) return hours + ' 小时 ' + minutes + ' 分';
+  return minutes + ' 分钟';
+}
+
+function fmtBytes(bytes) {
+  const value = Number(bytes) || 0;
+  if (value >= 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + ' MB';
+  return Math.max(1, Math.round(value / 1024)) + ' KB';
+}
+
+function cell(text, className, label) {
+  const td = document.createElement('td');
+  td.textContent = text;
+  if (className) td.className = className;
+  if (label) td.dataset.label = label;
+  return td;
+}
+
+function renderStatCards(gridId, items) {
+  const grid = $(gridId);
+  grid.textContent = '';
+  items.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'stat-card' + (item.warn ? ' warn' : '');
+    const label = document.createElement('div');
+    label.className = 'stat-label';
+    label.textContent = item.label;
+    const value = document.createElement('div');
+    value.className = 'stat-value';
+    value.textContent = item.value;
+    const sub = document.createElement('div');
+    sub.className = 'stat-sub';
+    sub.textContent = item.sub;
+    card.append(label, value, sub);
+    grid.appendChild(card);
+  });
+}
+
+function renderStats(ov) {
+  renderStatCards('statGrid', [
+    { label: '注册用户', value: ov.users_total, sub: '今日新增 ' + ov.users_today },
+    { label: '在线会话', value: ov.sessions_active, sub: '超管账户 ' + ov.admins_total },
+    { label: '累计访问', value: ov.views_total, sub: '今日 PV ' + ov.views_today },
+    { label: '今日访客', value: ov.visitors_today, sub: '按 IP + 设备去重' },
+    { label: '后台日志', value: ov.logs_total, sub: 'ERROR ' + ov.logs_error + ' · WARN ' + ov.logs_warn, warn: ov.logs_error > 0 },
+    { label: '运行时长', value: fmtDuration(ov.uptime_seconds), sub: '服务器时间 ' + ov.server_time.replace('T', ' ') }
+  ]);
+}
+
+function renderHubStats(ov) {
+  renderStatCards('hubStatGrid', [
+    { label: '注册用户', value: ov.users_total, sub: '今日新增 ' + ov.users_today },
+    { label: '今日访问', value: ov.views_today, sub: '累计 ' + ov.views_total },
+    { label: '今日访客', value: ov.visitors_today, sub: '按 IP + 设备去重' },
+    { label: '在线会话', value: ov.sessions_active, sub: '实时登录' },
+    { label: '后台错误', value: ov.logs_error, sub: 'ERROR 日志', warn: ov.logs_error > 0 },
+    { label: '运行时长', value: fmtDuration(ov.uptime_seconds), sub: '服务持续在线' }
+  ]);
+}
+
+function renderModuleCards(ov, deploy) {
+  const grid = $('moduleGrid');
+  grid.textContent = '';
+
+  MODULES.forEach(module => {
+    const card = document.createElement('article');
+    card.className = 'module-card';
+
+    const head = document.createElement('div');
+    head.className = 'module-card-head';
+    const seal = document.createElement('div');
+    seal.className = 'module-seal';
+    seal.textContent = module.seal || module.name.slice(0, 1);
+    const title = document.createElement('div');
+    title.className = 'module-title';
+    const name = document.createElement('h3');
+    name.className = 'module-name';
+    name.textContent = module.name;
+    const desc = document.createElement('p');
+    desc.className = 'module-desc';
+    desc.textContent = module.desc || '';
+    title.append(name, desc);
+    const status = document.createElement('span');
+    status.className = 'status-pill' + (module.status === 'offline' ? ' offline' : '');
+    status.textContent = module.statusText || '运行中';
+    head.append(seal, title, status);
+
+    const stats = document.createElement('div');
+    stats.className = 'module-stats';
+    const items = typeof module.stats === 'function' ? module.stats(ov, deploy) : [];
+    items.forEach(item => {
+      const cell = document.createElement('div');
+      cell.className = 'module-stat';
+      const label = document.createElement('span');
+      label.textContent = item.label;
+      const value = document.createElement('strong');
+      value.textContent = item.value == null ? '—' : String(item.value);
+      cell.append(label, value);
+      stats.appendChild(cell);
+    });
+
+    const actions = document.createElement('div');
+    actions.className = 'module-actions';
+    const enter = document.createElement('button');
+    enter.type = 'button';
+    enter.className = 'primary-small';
+    enter.textContent = '进入模块';
+    const enterModule = () => {
+      const first = module.views && module.views[0];
+      if (first) navigate(first.id);
+      else if (module.entry) window.open(module.entry, '_blank', 'noopener');
+    };
+    enter.addEventListener('click', enterModule);
+    const front = document.createElement('a');
+    front.className = 'ghost-small';
+    front.href = module.entry || '/';
+    front.target = '_blank';
+    front.rel = 'noopener';
+    front.textContent = '打开前台';
+    actions.append(enter, front);
+
+    card.addEventListener('click', event => {
+      if (event.target.closest('a,button')) return;
+      enterModule();
+    });
+    card.append(head, stats, actions);
+    grid.appendChild(card);
+  });
+}
+
+function renderHubSecurity(deploy) {
+  const wrap = $('hubSecurity');
+  wrap.textContent = '';
+  if (!deploy) {
+    const chip = document.createElement('span');
+    chip.className = 'security-chip bad';
+    chip.textContent = '部署自检暂不可用';
+    wrap.appendChild(chip);
+    return;
+  }
+
+  const items = [
+    { label: '访问协议', ok: deploy.security.https, text: deploy.security.https ? 'HTTPS' : 'HTTP' },
+    { label: '超管凭证', ok: deploy.security.superadmin_configured, text: deploy.security.superadmin_configured ? (deploy.security.superadmin_username || '已初始化') : '未初始化' },
+    { label: '模型 API', ok: deploy.security.api_key_configured, text: deploy.security.api_key_configured ? '已配置' : '未配置' },
+    { label: '服务监听', ok: deploy.security.direct_mode || !deploy.security.host_exposed, text: deploy.security.direct_mode ? '公网直连' : (deploy.security.host_exposed ? '全网卡' : '仅本机') }
+  ];
+  items.forEach(item => {
+    const chip = document.createElement('span');
+    chip.className = 'security-chip ' + (item.ok ? '' : 'warn');
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    chip.append(dot, document.createTextNode(item.label + '：' + item.text));
+    wrap.appendChild(chip);
+  });
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'ghost-small';
+  button.textContent = '查看部署与安全';
+  button.addEventListener('click', () => navigate('deploy'));
+  wrap.appendChild(button);
+}
+
+function renderInfoGrid(gridId, items) {
+  const grid = $(gridId);
+  if (!grid) return;
+  grid.textContent = '';
+  items.forEach(item => {
+    const box = document.createElement('div');
+    box.className = 'sys-item';
+    const label = document.createElement('span');
+    label.textContent = item.label;
+    const value = document.createElement('strong');
+    value.textContent = item.value;
+    box.append(label, value);
+    grid.appendChild(box);
+  });
+}
+
+function renderSiteStatus(ov) {
+  renderInfoGrid('siteStatusGrid', [
+    { label: '网站状态', value: '运行中' },
+    { label: '运行时长', value: fmtDuration(ov.uptime_seconds) },
+    { label: '在线会话', value: ov.sessions_active + ' 个' },
+    { label: '今日访问', value: ov.views_today + ' 次' },
+    { label: '今日访客', value: ov.visitors_today + ' 人' },
+    { label: '错误日志', value: ov.logs_error + ' 条' }
+  ]);
+  $('siteStatusMeta').textContent = '服务时间 ' + ov.server_time.replace('T', ' ');
+}
+
+function renderApiStatus(deploy) {
+  const security = (deploy && deploy.security) || {};
+  const configured = !!security.api_key_configured;
+  renderInfoGrid('apiStatusGrid', [
+    { label: 'API 状态', value: configured ? '已配置' : '未配置' },
+    { label: '服务商', value: security.llm_provider || '—' },
+    { label: '模型', value: security.llm_model || '—' },
+    { label: 'API Key', value: security.api_key_hint || '未填写' },
+    { label: '今日解卦', value: security.ai_usage_today != null ? security.ai_usage_today + ' 次' : '—' },
+    { label: '问卦提示词', value: security.prompt_customized ? '自定义' : '默认' }
+  ]);
+  $('apiStatusMeta').textContent = configured ? '大模型接口可用' : '等待管理员配置';
+}
+
+async function loadHub() {
+  const [data, deploy] = await Promise.all([
+    api('/admin/overview'),
+    api('/admin/deploy/check').catch(() => null)
+  ]);
+  renderModuleCards(data.overview, deploy);
+}
+
+async function loadOverview() {
+  const [data, deploy] = await Promise.all([
+    api('/admin/overview'),
+    api('/admin/deploy/check').catch(() => null)
+  ]);
+  renderHubStats(data.overview);
+  renderSiteStatus(data.overview);
+  renderApiStatus(deploy);
+  renderHubSecurity(deploy);
+}
+
+function renderDeploySummary(network) {
+  const config = network.config || {};
+  const listen = network.listen || {};
+  const summary = $('deploySummary');
+  summary.textContent = '';
+  const items = [
+    { label: '对外地址', value: network.public_url || '未配置' },
+    { label: '启用状态', value: config.enabled ? '已启用' : '未启用' },
+    { label: '协议', value: (config.protocol || 'http').toUpperCase() },
+    { label: '监听模式', value: (listen.mode || '—') + (listen.needs_restart ? ' · 待重启' : '') }
+  ];
+  if (network.tls && (network.tls.available || network.tls.wanted)) {
+    const tls = network.tls;
+    const expires = tls.not_after
+      ? new Date(tls.not_after * 1000).toLocaleDateString('zh-CN')
+      : '—';
+    items.push({
+      label: 'TLS 证书',
+      value: (tls.available ? (tls.detail || '已就绪') : '未生成')
+        + (tls.available ? ' · ' + expires : ' · 重启后签发')
+    });
+  }
+  items.forEach(item => {
+    const box = document.createElement('div');
+    box.className = 'deploy-item';
+    const label = document.createElement('span');
+    label.textContent = item.label;
+    const value = document.createElement('strong');
+    value.textContent = item.value;
+    box.append(label, value);
+    summary.appendChild(box);
+  });
+  $('deployNetState').textContent = config.enabled
+    ? (network.public_url ? '已启用 · ' + network.public_url : '已启用，未填地址')
+    : '未启用';
+}
+
+function renderDeployEnv(check) {
+  const env = check.environment;
+  const grid = $('deployEnvGrid');
+  grid.textContent = '';
+  const items = [
+    ['操作系统', env.os],
+    ['Python', env.python],
+    ['服务监听', (env.listen_host || env.host) + ':' + env.port + ' · ' + (env.listen_mode || '')],
+    ['时区', env.timezone || '—'],
+    ['运行时长', fmtDuration(env.uptime_seconds)],
+    ['磁盘剩余', fmtBytes(env.disk_free) + ' / ' + fmtBytes(env.disk_total)],
+    ['日志数据库', (env.journal_db || 'journal.db') + ' · ' + fmtBytes(env.journal_db_size)],
+    ['主数据库', env.logs_db + ' · ' + fmtBytes(env.logs_db_size)],
+    ['用户数据库', env.users_db + ' · ' + fmtBytes(env.users_db_size)]
+  ];
+  items.forEach(([label, value]) => {
+    const item = document.createElement('div');
+    item.className = 'sys-item';
+    const span = document.createElement('span');
+    span.textContent = label;
+    const strong = document.createElement('strong');
+    strong.textContent = value;
+    item.append(span, strong);
+    grid.appendChild(item);
+  });
+}
+
+function renderDeploySecurity(check) {
+  const warnings = $('deployWarnings');
+  warnings.textContent = '';
+  if (!check.warnings.length) {
+    const safe = document.createElement('div');
+    safe.className = 'deploy-warning safe';
+    safe.textContent = '未发现明显风险项，继续保持 HTTPS 与最小暴露面。';
+    warnings.appendChild(safe);
+  } else {
+    check.warnings.forEach(text => {
+      const item = document.createElement('div');
+      item.className = 'deploy-warning';
+      item.textContent = text;
+      warnings.appendChild(item);
+    });
+  }
+
+  const list = $('deployChecks');
+  list.textContent = '';
+  let passed = 0;
+  check.checks.forEach(item => {
+    if (item.ok) passed += 1;
+    const row = document.createElement('div');
+    row.className = 'test-item' + (item.ok ? '' : ' bad');
+    const state = document.createElement('span');
+    state.className = 'test-state';
+    state.textContent = item.ok ? '通过' : '待处理';
+    const name = document.createElement('span');
+    name.className = 'test-name';
+    name.textContent = item.name;
+    const detail = document.createElement('span');
+    detail.className = 'test-detail';
+    detail.textContent = item.detail;
+    row.append(state, name, detail);
+    list.appendChild(row);
+  });
+  $('deployCheckMeta').textContent = passed + ' / ' + check.checks.length + ' 项通过';
+}
+
+function renderDeployParams(check) {
+  const env = check.environment;
+  const network = check.network || {};
+  const site = check.public_url
+    || ((network.protocol || 'http') + '://' + (network.host || 'YOUR_SERVER_IP'));
+  const lines = [
+    '# 中枢 / 天枢 服务环境变量',
+    'MEIHUA_PORT=' + (env.port || (network.port || '8787')),
+    'MEIHUA_DB=' + env.logs_db,
+    'MEIHUA_LOG_DB=' + (env.journal_db || 'journal.db'),
+    'MEIHUA_LOG_MAX_ROWS=' + (env.log_max_rows || 200000),
+    'MEIHUA_USER_DB=' + env.users_db,
+    'MEIHUA_RECORD_DB=' + (env.records_db || 'records.db'),
+    'MEIHUA_NO_MONITOR=1',
+    '',
+    '# 监听地址由后台「公网接入」自动决定：启用后监听 0.0.0.0，未启用时仅 127.0.0.1',
+    '# 如需强制覆盖，取消下一行注释（一般不需要）',
+    '# MEIHUA_HOST=127.0.0.1',
+    '',
+    '# 超管账户与密码由综合管理器首次启动时写入 superadmin.vault，',
+    '# 只保存 PBKDF2 单向哈希，不写入环境变量与用户数据库。',
+    ''
+  ];
+  if (network.protocol === 'https') {
+    lines.push(
+      '# HTTPS 由 Python 服务内置 TLS 直接监听当前端口。',
+      '# 证书文件：runtime/tls/cert.pem 与 key.pem。',
+      '# 使用域名时，把正式证书覆盖这两个文件后重启服务即可。'
+    );
+  } else {
+    lines.push(
+      '# 当前为 HTTP 直连模式，仅适合临时调试；',
+      '# 请在后台把协议改为 https 并重启，服务会自动启用内置 TLS。',
+      '# 对外地址：' + site
+    );
+  }
+  $('deployParams').textContent = lines.join('\n');
+}
+
+async function loadDeploy() {
+  const [network, check] = await Promise.all([
+    api('/admin/network'),
+    api('/admin/deploy/check')
+  ]);
+  localNetwork = network.local;
+  renderDeploySummary(network);
+  renderDeployEnv(check);
+  renderDeploySecurity(check);
+  renderDeployParams(check);
+}
+
+async function runNetworkTest(config, targetId) {
+  const wrap = $(targetId);
+  wrap.textContent = '';
+  const loading = document.createElement('div');
+  loading.className = 'test-head';
+  loading.textContent = '正在后台测试本地、DNS、公网地址与出口 IP，请稍候…';
+  wrap.appendChild(loading);
+
+  try {
+    const start = await api('/admin/network/test', {
+      method: 'POST',
+      body: JSON.stringify(config)
+    });
+    const jobId = start.job_id;
+    const deadline = Date.now() + 45000;
+    while (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 600));
+      const data = await api(
+        '/admin/network/test/result?job_id=' + encodeURIComponent(jobId)
+      );
+      if (data.status === 'done') {
+        const result = data.result || {};
+        if (!result.ok) throw new Error(result.error || '测试失败');
+        renderTestResults(result, targetId);
+        return;
+      }
+    }
+    throw new Error('测试超时，请稍后重试');
+  } catch (error) {
+    wrap.textContent = '';
+    const item = document.createElement('div');
+    item.className = 'test-item bad';
+    const state = document.createElement('span');
+    state.className = 'test-state';
+    state.textContent = '失败';
+    const detail = document.createElement('span');
+    detail.className = 'test-detail';
+    detail.textContent = error.message || '测试失败';
+    item.append(state, detail);
+    wrap.appendChild(item);
+    showToast(error.message || '测试失败');
+  }
+}
+
+async function testDeployNetwork() {
+  try {
+    const network = await api('/admin/network');
+    await runNetworkTest(network.config, 'deployTestResults');
+  } catch (error) {
+    showToast(error.message || '测试失败');
+  }
+}
+
+function renderChart(days) {
+  const chart = $('viewChart');
+  chart.textContent = '';
+  const max = Math.max(1, ...days.map(d => d.count));
+  const total = days.reduce((sum, d) => sum + d.count, 0);
+  $('chartMeta').textContent = '近 7 日合计 ' + total + ' 次';
+  days.forEach(day => {
+    const col = document.createElement('div');
+    col.className = 'chart-col';
+    const count = document.createElement('span');
+    count.className = 'chart-count';
+    count.textContent = day.count;
+    const bar = document.createElement('div');
+    bar.className = 'chart-bar';
+    bar.style.height = Math.max(4, Math.round(day.count / max * 122)) + 'px';
+    bar.title = day.date + '：' + day.count + ' 次';
+    const label = document.createElement('span');
+    label.className = 'chart-label';
+    label.textContent = day.date.slice(5);
+    col.append(count, bar, label);
+    chart.appendChild(col);
+  });
+}
+
+function renderUsers(users) {
+  const body = $('userBody');
+  body.textContent = '';
+  const total = userState.total;
+  const start = total ? userState.offset + 1 : 0;
+  const end = userState.offset + users.length;
+  $('userCount').textContent = '共 ' + total + ' 个账户';
+  $('userPageInfo').textContent = total
+    ? '第 ' + start + '–' + end + ' 条 / 共 ' + total + ' 条'
+    : '暂无数据';
+  $('btnUserPrev').disabled = userState.offset <= 0;
+  $('btnUserNext').disabled = end >= total;
+
+  if (!users.length) {
+    const tr = document.createElement('tr');
+    tr.className = 'empty-row';
+    const td = document.createElement('td');
+    td.colSpan = 9;
+    td.textContent = userState.q ? '没有匹配的用户' : '暂无注册用户';
+    tr.appendChild(td);
+    body.appendChild(tr);
+    return;
+  }
+
+  users.forEach(user => {
+    const tr = document.createElement('tr');
+    tr.appendChild(cell('#' + user.id, '', 'ID'));
+    tr.appendChild(cell(user.username, '', '用户名'));
+    const roleTd = document.createElement('td');
+    roleTd.dataset.label = '角色';
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + (user.role === 'admin' ? 'admin' : 'user');
+    badge.textContent = user.role === 'admin' ? '超管' : '用户';
+    roleTd.appendChild(badge);
+    tr.appendChild(roleTd);
+
+    const statusTd = document.createElement('td');
+    statusTd.dataset.label = '状态';
+    const statusBadge = document.createElement('span');
+    statusBadge.className = 'badge ' + (user.banned ? 'banned' : 'active');
+    statusBadge.textContent = user.banned ? '已封禁' : '正常';
+    statusTd.appendChild(statusBadge);
+    tr.appendChild(statusTd);
+
+    tr.appendChild(cell(fmtDate(user.created_at), '', '注册时间'));
+    tr.appendChild(cell(user.last_login_at ? fmtDate(user.last_login_at) : '从未登录', '', '最近登录'));
+
+    const passwordTd = document.createElement('td');
+    passwordTd.dataset.label = '密码';
+    // 安全规则：网页管理端永不显示用户可逆密码；仅服务器本机进程可按需解密。
+    if (user.role === 'admin') {
+      const managed = document.createElement('span');
+      managed.className = 'password-missing';
+      managed.textContent = '独立凭证库';
+      managed.title = '超管账户与密码写入独立凭证库，只保存 PBKDF2 单向哈希，不在用户数据库中';
+      passwordTd.appendChild(managed);
+    } else {
+      const missing = document.createElement('span');
+      missing.className = 'password-missing';
+      missing.textContent = '仅服务器本机可查';
+      missing.title = '可逆副本只在本机通过 DPAPI 受控使用，网页管理端永远不会返回';
+      passwordTd.appendChild(missing);
+    }
+    tr.appendChild(passwordTd);
+
+    const quotaTd = document.createElement('td');
+    quotaTd.dataset.label = '每日次数';
+    const quotaWrap = document.createElement('div');
+    quotaWrap.className = 'quota-cell';
+    const quotaInput = document.createElement('input');
+    quotaInput.type = 'number';
+    quotaInput.min = '1';
+    quotaInput.max = '100';
+    quotaInput.step = '1';
+    quotaInput.value = String(user.ai_daily_limit || 5);
+    quotaInput.setAttribute('aria-label', user.username + ' 每日询问次数');
+    const quotaSave = document.createElement('button');
+    quotaSave.type = 'button';
+    quotaSave.className = 'quota-save';
+    quotaSave.textContent = '保存';
+    quotaSave.addEventListener('click', () => saveUserQuota(user, quotaInput, quotaSave));
+    quotaWrap.append(quotaInput, quotaSave);
+    quotaTd.appendChild(quotaWrap);
+    tr.appendChild(quotaTd);
+
+    const opTd = document.createElement('td');
+    opTd.dataset.label = '操作';
+    const opWrap = document.createElement('div');
+    opWrap.className = 'user-actions';
+    const recordsBtn = document.createElement('button');
+    recordsBtn.type = 'button';
+    recordsBtn.className = 'tiny-btn';
+    recordsBtn.textContent = '查看记录';
+    recordsBtn.addEventListener('click', () => openUserRecords(user));
+    opWrap.appendChild(recordsBtn);
+    if (user.role !== 'admin') {
+      const resetBtn = document.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'tiny-btn danger';
+      resetBtn.textContent = '重置密码';
+      resetBtn.addEventListener('click', () => resetUserPassword(user));
+      opWrap.appendChild(resetBtn);
+
+      const banBtn = document.createElement('button');
+      banBtn.type = 'button';
+      banBtn.className = 'tiny-btn' + (user.banned ? '' : ' danger');
+      banBtn.textContent = user.banned ? '解除封禁' : '封禁';
+      banBtn.addEventListener('click', () => toggleUserBan(user));
+      opWrap.appendChild(banBtn);
+    }
+    opTd.appendChild(opWrap);
+    tr.appendChild(opTd);
+    body.appendChild(tr);
+  });
+}
+
+async function toggleUserBan(user) {
+  const action = user.banned ? '解除封禁' : '封禁';
+  const extra = user.banned ? '' : '\n封禁后该用户会立即退出登录，且无法再次登录。';
+  if (!window.confirm('确认' + action + '用户「' + user.username + '」？' + extra)) {
+    return;
+  }
+  try {
+    const data = await api('/admin/users/ban', {
+      method: 'POST',
+      body: JSON.stringify({ user_id: user.id, banned: !user.banned })
+    });
+    showToast(data.message || (action + '成功'));
+    await loadView('tianshu-users', true);
+  } catch (error) {
+    showToast(error.message || (action + '失败'));
+  }
+}
+
+async function saveUserQuota(user, input, button) {
+  const limit = Number(input.value);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    showToast('每日次数需为 1–100 的整数');
+    input.value = String(user.ai_daily_limit || 5);
+    return;
+  }
+  button.disabled = true;
+  button.textContent = '保存中';
+  try {
+    const data = await api('/admin/users/quota', {
+      method: 'POST',
+      body: JSON.stringify({ user_id: user.id, daily_limit: limit })
+    });
+    user.ai_daily_limit = data.user.ai_daily_limit;
+    input.value = String(user.ai_daily_limit);
+    showToast('已将 ' + user.username + ' 的每日次数设为 ' + user.ai_daily_limit + ' 次');
+  } catch (error) {
+    input.value = String(user.ai_daily_limit || 5);
+    showToast(error.message || '保存失败');
+  } finally {
+    button.disabled = false;
+    button.textContent = '保存';
+  }
+}
+
+function renderUserRecords(user, records) {
+  const list = $('recordsList');
+  list.textContent = '';
+  $('recordsTitle').textContent = user.username + ' · 问卦记录';
+  $('recordsMeta').textContent = '共 ' + records.length + ' 条 · 每人最多保留 100 条 · 北京时间';
+
+  if (!records.length) {
+    const empty = document.createElement('div');
+    empty.className = 'records-empty';
+    empty.textContent = '该用户暂未留下问卦记录';
+    list.appendChild(empty);
+    return;
+  }
+
+  records.forEach(record => {
+    const item = document.createElement('article');
+    item.className = 'record-item';
+
+    const top = document.createElement('div');
+    top.className = 'record-top';
+    const time = document.createElement('span');
+    time.textContent = fmtLogTime(record.ts);
+    const mode = document.createElement('span');
+    mode.textContent = record.mode || '起卦';
+    const hex = document.createElement('strong');
+    hex.className = 'record-hex';
+    hex.textContent = record.hexagram || '—';
+    const aiTag = document.createElement('span');
+    aiTag.className = 'badge ' + (record.analysis ? 'admin' : 'user');
+    aiTag.textContent = record.analysis ? '已解析' : '未解析';
+    top.append(time, mode, hex, aiTag);
+
+    const question = document.createElement('div');
+    question.className = 'record-question';
+    question.textContent = '所问：' + (record.question || '未填写');
+
+    const detail = document.createElement('div');
+    detail.className = 'record-detail';
+    detail.textContent = record.detail || '';
+
+    const analysis = document.createElement('div');
+    if (record.analysis) {
+      analysis.className = 'record-analysis';
+      analysis.textContent = record.analysis;
+    } else {
+      analysis.className = 'record-analysis empty';
+      analysis.textContent = '尚未进行 AI 解析';
+    }
+
+    item.append(top, question, detail, analysis);
+    list.appendChild(item);
+  });
+}
+
+async function openUserRecords(user) {
+  const overlay = $('recordsOverlay');
+  const list = $('recordsList');
+  $('recordsTitle').textContent = user.username + ' · 问卦记录';
+  $('recordsMeta').textContent = '正在加载…';
+  list.textContent = '';
+  overlay.hidden = false;
+  try {
+    const data = await api(
+      '/admin/records?user_id=' + encodeURIComponent(user.id) + '&limit=100'
+    );
+    renderUserRecords(user, data.records || []);
+  } catch (error) {
+    $('recordsMeta').textContent = '';
+    const empty = document.createElement('div');
+    empty.className = 'records-empty';
+    empty.textContent = error.message || '记录加载失败';
+    list.appendChild(empty);
+  }
+}
+
+function renderVisits(visits) {
+  const body = $('visitBody');
+  body.textContent = '';
+  $('visitCount').textContent = '最近 ' + visits.length + ' 条';
+  if (!visits.length) {
+    const tr = document.createElement('tr');
+    tr.className = 'empty-row';
+    const td = document.createElement('td');
+    td.colSpan = 4;
+    td.textContent = '暂无访问记录';
+    tr.appendChild(td);
+    body.appendChild(tr);
+    return;
+  }
+  visits.forEach(visit => {
+    const tr = document.createElement('tr');
+    tr.appendChild(cell(fmtDate(visit.ts), '', '时间'));
+    tr.appendChild(cell(visit.device || '其他', '', '设备'));
+    tr.appendChild(cell(visit.ip || '—', 'mono', 'IP'));
+    tr.appendChild(cell(visit.path || '/', 'mono', '路径'));
+    body.appendChild(tr);
+  });
+}
+
+function renderLogs() {
+  const list = $('logList');
+  const items = cachedLogs.slice().reverse();
+
+  list.textContent = '';
+  $('logCount').textContent = '显示 ' + items.length + ' 条 · 总日志 '
+    + cachedLogsTotal + ' 条 · 最多保留 ' + logLimit + ' 条';
+
+  if (!items.length) {
+    const empty = document.createElement('div');
+    empty.className = 'log-empty';
+    empty.textContent = '暂无日志';
+    list.appendChild(empty);
+    return;
+  }
+
+  items.forEach(entry => {
+    const item = document.createElement('div');
+    item.className = 'log-item';
+
+    const meta = document.createElement('div');
+    meta.className = 'log-meta';
+
+    const levelEl = document.createElement('span');
+    levelEl.className = 'level ' + String(entry.level || 'info').toLowerCase();
+    levelEl.textContent = entry.level || 'INFO';
+
+    const tag = document.createElement('span');
+    tag.className = 'log-tag';
+    tag.textContent = entry.tag || '未分类';
+
+    const device = document.createElement('span');
+    device.className = 'log-device';
+    device.textContent = entry.device || '未知设备';
+
+    const time = document.createElement('span');
+    time.textContent = fmtLogTime(entry.t);
+
+    meta.append(levelEl, tag, device, time);
+
+    const msg = document.createElement('div');
+    msg.className = 'log-msg';
+    msg.textContent = entry.msg || '';
+
+    item.append(meta, msg);
+    if (entry.detail) {
+      const detail = document.createElement('div');
+      detail.className = 'log-detail';
+      detail.textContent = entry.detail;
+      item.appendChild(detail);
+    }
+    list.appendChild(item);
+  });
+}
+
+function renderSystem(ov) {
+  const info = [
+    ['服务器时间', ov.server_time.replace('T', ' ')],
+    ['运行时长', fmtDuration(ov.uptime_seconds)],
+    ['日志数据库', fmtBytes(ov.journal_db_size)],
+    ['主数据库', fmtBytes(ov.logs_db_size)],
+    ['用户数据库', fmtBytes(ov.users_db_size)],
+    ['日志保留', '最多 ' + (ov.log_limit || 200000) + ' 条'],
+    ['访问记录保留', '最近 90 天']
+  ];
+  const grid = $('sysGrid');
+  grid.textContent = '';
+  info.forEach(([label, value]) => {
+    const item = document.createElement('div');
+    item.className = 'sys-item';
+    const span = document.createElement('span');
+    span.textContent = label;
+    const strong = document.createElement('strong');
+    strong.textContent = value;
+    item.append(span, strong);
+    grid.appendChild(item);
+  });
+}
+
+function publicUrlFromConfig(config) {
+  const host = (config.host || '').trim();
+  if (!host) return '';
+  const hostPart = host.includes(':') && !host.startsWith('[') ? '[' + host + ']' : host;
+  const port = Number(config.port);
+  const defaultPort = config.protocol === 'https' ? 443 : 80;
+  return config.protocol + '://' + hostPart + (port === defaultPort ? '' : ':' + port);
+}
+
+function readNetworkForm() {
+  const portValue = Number($('netPort').value);
+  return {
+    host: $('netHost').value.trim(),
+    port: Number.isFinite(portValue) && portValue > 0 ? portValue : (localNetwork ? localNetwork.port : 8787),
+    protocol: $('netProtocol').value,
+    enabled: $('netEnabled').checked,
+    note: $('netNote').value.trim()
+  };
+}
+
+function updateNetworkMeta() {
+  const config = readNetworkForm();
+  const url = publicUrlFromConfig(config);
+  const localPort = localNetwork ? localNetwork.port : 8787;
+  const localIp = localNetwork ? localNetwork.ip : '内网 IP';
+  const desiredDirect = config.enabled;
+  const needsRestart = localListen && !localListen.managed_by_env
+    ? ((desiredDirect ? '0.0.0.0' : '127.0.0.1') !== localListen.host
+      || (config.enabled && (config.protocol === 'https') !== !!localListen.tls))
+    : false;
+
+  $('networkMeta').textContent =
+    (config.enabled
+      ? (url ? '已启用 · ' + url : '已启用，未填地址') + (needsRestart ? ' · 需重启' : '')
+      : (url ? '未启用 · ' + url : '未配置'))
+    + ' · Python 直连 · 只读';
+  $('forwardText').textContent = '外部 TCP ' + config.port + ' → ' + localIp + ':' + localPort;
+  $('firewallCommand').textContent =
+    'netsh advfirewall firewall add rule name="Tianshu Web ' + localPort
+    + '" dir=in action=allow protocol=TCP localport=' + localPort;
+}
+
+function renderListenStatus(data) {
+  const wrap = $('listenStatus');
+  if (!wrap) return;
+  wrap.textContent = '';
+  const listen = data.listen || {};
+  const targetDirect = (listen.desired_host || '') === '0.0.0.0';
+  const chips = [
+    {
+      ok: true,
+      text: '服务监听：' + (listen.host || '—') + ':' + (listen.port || '')
+        + ' · ' + (listen.mode || '未知')
+    },
+    {
+      ok: !listen.needs_restart,
+      text: '目标模式：' + (targetDirect
+        ? ('公网直连 0.0.0.0' + (listen.tls_wanted ? ' · HTTPS' : ' · HTTP'))
+        : '仅本机 127.0.0.1')
+        + (listen.needs_restart ? ' · 重启服务后生效' : ' · 已生效')
+    }
+  ];
+  const tls = data.tls || {};
+  if (tls.wanted || tls.available) {
+    const expires = tls.not_after
+      ? new Date(tls.not_after * 1000).toLocaleDateString('zh-CN')
+      : '未知';
+    chips.push({
+      ok: !!tls.available && !!tls.host_covered,
+      text: 'TLS 证书：' + (tls.available ? (tls.detail || '已就绪') : '未生成')
+        + (tls.available ? ' · 有效期至 ' + expires : ' · 重启服务后自动签发')
+        + (tls.host && !tls.host_covered ? ' · 未包含 ' + tls.host : '')
+    });
+  }
+  if (listen.managed_by_env) {
+    chips.push({
+      ok: false,
+      text: '监听地址被 MEIHUA_HOST 环境变量固定，请移除该变量后重启'
+    });
+  }
+  chips.forEach(item => {
+    const chip = document.createElement('span');
+    chip.className = 'security-chip ' + (item.ok ? '' : 'warn');
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    chip.append(dot, document.createTextNode(item.text));
+    wrap.appendChild(chip);
+  });
+}
+
+async function loadNetwork() {
+  const data = await api('/admin/network');
+  localNetwork = data.local;
+  localListen = data.listen || null;
+  localEntry = data.entry || 'direct';
+  const config = data.config;
+  $('netHost').value = config.host || '';
+  $('netPort').value = config.port || data.local.port;
+  $('netProtocol').value = config.protocol || 'http';
+  $('netEnabled').checked = !!config.enabled;
+  $('netNote').value = config.note || '';
+  $('netEntry').value = data.entry_label || 'Python 直连';
+  $('networkLocal').textContent =
+    '本机访问：' + (data.local.scheme || 'http') + '://127.0.0.1:' + data.local.port + '/'
+    + ' · 实际监听：' + ((data.listen && data.listen.host) || '127.0.0.1') + ':' + data.local.port
+    + ' · 内网地址：' + data.local.ip + ':' + data.local.port
+    + ' · 当前管理地址：' + window.location.origin;
+  updateNetworkMeta();
+  renderListenStatus(data);
+}
+
+const LLM_PRESETS = {
+  deepseek: {
+    base_url: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat'
+  },
+  doubao: {
+    base_url: 'https://ark.cn-beijing.volces.com/api/v3',
+    model: ''
+  },
+  custom: {
+    base_url: '',
+    model: ''
+  }
+};
+
+function readLlmForm() {
+  return {
+    provider: $('llmProvider').value,
+    base_url: $('llmBaseUrl').value.trim(),
+    model: $('llmModel').value.trim(),
+    api_key: $('llmApiKey').value.trim()
+  };
+}
+
+function updateLlmStatus() {
+  const config = readLlmForm();
+  const label = config.provider === 'deepseek'
+    ? 'DeepSeek'
+    : config.provider === 'doubao'
+      ? '豆包'
+      : '自定义';
+  $('llmStatus').textContent = config.model ? label + ' · ' + config.model : '未配置';
+}
+
+function updateLlmSavedNote(config) {
+  const note = $('llmSavedNote');
+  if (!note) return;
+  if (!config || !config.saved_at) {
+    note.textContent = 'API 配置：尚未保存';
+    note.classList.remove('saved');
+    return;
+  }
+  const label = config.provider === 'deepseek'
+    ? 'DeepSeek'
+    : config.provider === 'doubao' ? '豆包' : '自定义';
+  note.textContent = 'API 配置：已保存 · ' + label + ' · ' + (config.model || '未填模型')
+    + (config.api_key_hint ? ' · Key ' + config.api_key_hint : ' · 未填写 Key')
+    + ' · ' + fmtLogTime(config.saved_at * 1000);
+  note.classList.add('saved');
+}
+
+function fillLlmForm(config) {
+  $('llmProvider').value = config.provider || 'deepseek';
+  $('llmBaseUrl').value = config.base_url || '';
+  $('llmModel').value = config.model || '';
+  const keyInput = $('llmApiKey');
+  keyInput.value = '';
+  keyInput.placeholder = config.api_key_configured
+    ? '已保存 ' + (config.api_key_hint || 'Key') + '，留空表示保留'
+    : 'sk-...';
+  updateLlmStatus();
+  updateLlmSavedNote(config);
+}
+
+function renderPlaceholders(list) {
+  const body = $('placeholderBody');
+  body.textContent = '';
+  (list || []).forEach(item => {
+    const key = typeof item === 'string' ? item : item.key;
+    const meaning = typeof item === 'string' ? '—' : (item.label || '—');
+    const sample = typeof item === 'string' ? '—' : (item.sample || '—');
+
+    const tr = document.createElement('tr');
+    const keyTd = document.createElement('td');
+    keyTd.className = 'ph-code';
+    keyTd.textContent = '{' + key + '}';
+    const meaningTd = document.createElement('td');
+    meaningTd.className = 'ph-meaning';
+    meaningTd.textContent = meaning;
+    const sampleTd = document.createElement('td');
+    sampleTd.className = 'ph-sample';
+    sampleTd.textContent = sample;
+    tr.append(keyTd, meaningTd, sampleTd);
+    body.appendChild(tr);
+  });
+}
+
+async function loadLlmView() {
+  const [configData, promptData] = await Promise.all([
+    api('/admin/llm/config'),
+    api('/admin/prompt')
+  ]);
+  fillLlmForm(configData.config || {});
+  $('promptTemplate').value = promptData.template || promptData.default || '';
+  renderPlaceholders(promptData.placeholders || []);
+  $('promptStatus').textContent =
+    '当前长度 ' + $('promptTemplate').value.length + ' 字符 · 保存后立即对用户生效';
+  $('llmResult').textContent = '尚未调用';
+  $('llmResult').classList.remove('error');
+}
+
+async function saveLlmConfig() {
+  const button = $('btnSaveLlm');
+  button.disabled = true;
+  button.textContent = '保存中…';
+  try {
+    const data = await api('/admin/llm/config', {
+      method: 'POST',
+      body: JSON.stringify(readLlmForm())
+    });
+    fillLlmForm(data.config || {});
+    showToast('API 配置已保存');
+  } catch (error) {
+    showToast(error.message || '保存失败');
+  } finally {
+    button.disabled = false;
+    button.textContent = '保存 API 配置';
+  }
+}
+
+async function testLlm() {
+  const button = $('btnTestLlm');
+  const result = $('llmResult');
+  const prompt = $('llmPrompt').value.trim();
+  if (!prompt) {
+    showToast('请输入测试提示词');
+    return;
+  }
+  button.disabled = true;
+  button.textContent = '调用中…';
+  result.classList.remove('error');
+  result.textContent = '正在调用大模型，请稍候…';
+  try {
+    const data = await api('/admin/llm/test', {
+      method: 'POST',
+      body: JSON.stringify(Object.assign(readLlmForm(), { prompt }))
+    });
+    result.textContent = data.content || '（大模型未返回内容）';
+    result.classList.remove('error');
+    showToast('调用成功' + (data.latency_ms != null ? ' · ' + data.latency_ms + ' ms' : ''));
+  } catch (error) {
+    result.textContent = error.message || '调用失败';
+    result.classList.add('error');
+    showToast(error.message || '调用失败');
+  } finally {
+    button.disabled = false;
+    button.textContent = '调用测试';
+  }
+}
+
+async function savePromptTemplate() {
+  const button = $('btnSavePrompt');
+  const template = $('promptTemplate').value;
+  if (!template.trim()) {
+    showToast('提示词不能为空');
+    return;
+  }
+  button.disabled = true;
+  button.textContent = '保存中…';
+  try {
+    const data = await api('/admin/prompt', {
+      method: 'POST',
+      body: JSON.stringify({ template })
+    });
+    $('promptTemplate').value = data.template;
+    $('promptStatus').textContent = '已保存 · 当前长度 ' + data.template.length + ' 字符';
+    showToast('提示词已保存，所有用户复制时立即生效');
+  } catch (error) {
+    showToast(error.message || '保存失败');
+  } finally {
+    button.disabled = false;
+    button.textContent = '保存提示词';
+  }
+}
+
+async function resetPromptTemplate() {
+  if (!window.confirm('确认恢复默认问卦提示词？当前修改将被覆盖。')) return;
+  const button = $('btnResetPrompt');
+  button.disabled = true;
+  try {
+    const data = await api('/admin/prompt', {
+      method: 'POST',
+      body: JSON.stringify({ reset: true })
+    });
+    $('promptTemplate').value = data.template;
+    $('promptStatus').textContent =
+      '已恢复默认 · 当前长度 ' + data.template.length + ' 字符';
+    showToast('已恢复默认提示词');
+  } catch (error) {
+    showToast(error.message || '恢复失败');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function applyLlmPreset() {
+  const preset = LLM_PRESETS[$('llmProvider').value];
+  if (!preset) return;
+  if ($('llmProvider').value !== 'custom') {
+    $('llmBaseUrl').value = preset.base_url;
+    $('llmModel').value = preset.model;
+  }
+  updateLlmStatus();
+}
+
+function renderTestResults(data, targetId = 'testResults') {
+  const wrap = $(targetId);
+  wrap.textContent = '';
+  const head = document.createElement('div');
+  head.className = 'test-head';
+  head.textContent = '测试时间：' + data.tested_at.replace('T', ' ')
+    + (data.public_url ? ' · 对外地址：' + data.public_url : '');
+  wrap.appendChild(head);
+
+  data.checks.forEach(check => {
+    const item = document.createElement('div');
+    item.className = 'test-item' + (check.ok ? '' : ' bad');
+    const state = document.createElement('span');
+    state.className = 'test-state';
+    state.textContent = check.ok ? '通过' : '失败';
+    const name = document.createElement('span');
+    name.className = 'test-name';
+    name.textContent = check.name;
+    const detail = document.createElement('span');
+    detail.className = 'test-detail';
+    detail.textContent = check.detail + (check.latency_ms != null ? ' · ' + check.latency_ms + ' ms' : '');
+    item.append(state, name, detail);
+    wrap.appendChild(item);
+  });
+}
+
+async function testNetworkConnection() {
+  await runNetworkTest(readNetworkForm(), 'testResults');
+}
+
+function downloadFirewallScript() {
+  const port = localNetwork ? localNetwork.port : 8787;
+  const rule = 'Tianshu Web ' + port;
+  const lines = [
+    '@echo off',
+    'setlocal',
+    'net session >nul 2>&1',
+    'if %errorlevel%==0 goto add',
+    'powershell -NoProfile -Command "Start-Process -FilePath \'%~f0\' -Verb RunAs"',
+    'exit /b',
+    ':add',
+    'netsh advfirewall firewall delete rule name="' + rule + '" >nul 2>&1',
+    'netsh advfirewall firewall add rule name="' + rule + '" dir=in action=allow protocol=TCP localport=' + port,
+    'echo Firewall rule added for TCP ' + port + '.',
+    'pause'
+  ];
+  const blob = new Blob([lines.join('\r\n')], { type: 'application/x-bat;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'tianshu_firewall.bat';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast('防火墙脚本已下载，请右键以管理员身份运行');
+}
+
+async function resetUserPassword(user) {
+  if (!window.confirm('确认重置用户「' + user.username + '」的密码？其现有登录会立即失效。')) {
+    return;
+  }
+  try {
+    const data = await api('/admin/users/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ user_id: user.id })
+    });
+    $('resetUserText').textContent = '用户：' + data.username + '，请立即复制临时密码。';
+    $('tempPassword').value = data.password;
+    $('resetOverlay').hidden = false;
+    const copied = await copyText(data.password);
+    showToast(copied ? '临时密码已生成并复制' : '临时密码已生成，请手动复制');
+    await loadView('tianshu-users', true);
+  } catch (error) {
+    showToast(error.message || '重置密码失败');
+  }
+}
+
+async function checkSession() {
+  try {
+    const data = await api('/admin/auth/me');
+    if (!data.user || data.user.role !== 'admin') {
+      showLogin('管理端会话无效，请从服务器本机综合管理器重新打开。');
+      return;
+    }
+    admin = data.user;
+    $('adminName').textContent = admin.username;
+    showDashboard();
+    await setView(viewFromHash());
+  } catch (error) {
+    if (error.status === 401 || error.status === 403) {
+      showLogin('请从服务器本机综合管理器点击「打开管理端」进入。');
+    } else {
+      showLogin(error.message || '无法连接服务，请确认启动程序正在运行。');
+    }
+  }
+}
+
+$('btnRefresh').addEventListener('click', async () => {
+  await loadView(currentView);
+  showToast('当前模块已刷新');
+});
+
+$('btnLogout').addEventListener('click', async () => {
+  try {
+    await api('/admin/auth/logout', { method: 'POST' });
+  } catch (error) {}
+  showLogin('已退出管理端，请从服务器本机综合管理器重新打开。');
+  showToast('已退出管理端');
+});
+
+$('logFilter').addEventListener('change', () => loadView('tianshu-logs', true));
+
+async function applyUserSearch() {
+  userState.q = $('userSearch').value.trim();
+  userState.offset = 0;
+  await loadView('tianshu-users', true);
+}
+
+$('btnUserSearch').addEventListener('click', applyUserSearch);
+$('userSearch').addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    applyUserSearch();
+  }
+});
+$('btnUserPrev').addEventListener('click', async () => {
+  userState.offset = Math.max(0, userState.offset - userState.limit);
+  await loadView('tianshu-users', true);
+});
+$('btnUserNext').addEventListener('click', async () => {
+  if (userState.offset + userState.limit < userState.total) {
+    userState.offset += userState.limit;
+    await loadView('tianshu-users', true);
+  }
+});
+
+$('btnClearLogs').addEventListener('click', async () => {
+  if (!window.confirm('确认清空全部后台日志？此操作不可撤销。')) return;
+  try {
+    await api('/admin/logs', { method: 'DELETE' });
+    cachedLogs = [];
+    cachedLogsTotal = 0;
+    renderLogs();
+    showToast('后台日志已清空');
+    await loadView('tianshu-logs', true);
+  } catch (error) {
+    showToast(error.message || '清空失败');
+  }
+});
+
+$('btnTestNetwork').addEventListener('click', testNetworkConnection);
+
+$('btnCopyForward').addEventListener('click', async () => {
+  const config = readNetworkForm();
+  const port = localNetwork ? localNetwork.port : 8787;
+  const ip = localNetwork ? localNetwork.ip : '内网 IP';
+  const text = '天枢公网端口转发参数\n'
+    + '外部端口：' + config.port + '\n'
+    + '内部地址：' + ip + '\n'
+    + '内部端口：' + port + '\n'
+    + '协议：TCP\n'
+    + '对外域名/IP：' + (config.host || '未填写');
+  const copied = await copyText(text);
+  showToast(copied ? '端口转发参数已复制' : '复制失败，请手动记录');
+});
+
+$('btnDownloadFirewall').addEventListener('click', downloadFirewallScript);
+
+['netHost', 'netPort', 'netProtocol', 'netEnabled', 'netNote'].forEach(id => {
+  $(id).addEventListener('input', updateNetworkMeta);
+  $(id).addEventListener('change', updateNetworkMeta);
+});
+
+$('btnSaveLlm').addEventListener('click', saveLlmConfig);
+$('btnTestLlm').addEventListener('click', testLlm);
+$('btnSavePrompt').addEventListener('click', savePromptTemplate);
+$('btnResetPrompt').addEventListener('click', resetPromptTemplate);
+$('llmProvider').addEventListener('change', applyLlmPreset);
+['llmBaseUrl', 'llmModel'].forEach(id => {
+  $(id).addEventListener('input', updateLlmStatus);
+});
+
+$('btnCopyTemp').addEventListener('click', async () => {
+  const copied = await copyText($('tempPassword').value);
+  showToast(copied ? '临时密码已复制' : '复制失败，请手动选择');
+});
+
+$('btnCloseReset').addEventListener('click', () => {
+  $('resetOverlay').hidden = true;
+  $('tempPassword').value = '';
+});
+
+$('btnCloseRecords').addEventListener('click', () => {
+  $('recordsOverlay').hidden = true;
+});
+$('recordsOverlay').addEventListener('click', event => {
+  if (event.target === $('recordsOverlay')) $('recordsOverlay').hidden = true;
+});
+
+$('btnDeployEditNet').addEventListener('click', () => navigate('tianshu-network'));
+$('btnDeployTestNet').addEventListener('click', testDeployNetwork);
+$('btnCopyDeploy').addEventListener('click', async () => {
+  const copied = await copyText($('deployParams').textContent);
+  showToast(copied ? '启动参数已复制' : '复制失败，请手动选择');
+});
+
+window.addEventListener('hashchange', () => {
+  if (admin) setView(viewFromHash());
+});
+
+setInterval(() => {
+  if (!admin || $('dashboardView').hidden) return;
+  if (['deploy', 'tianshu-network', 'tianshu-llm', 'tianshu-logs'].includes(currentView)) return;
+  loadView(currentView, true);
+}, 30000);
+
+/* ---------- 北京时间时钟 ---------- */
+function beijingTimeText() {
+  const now = new Date(Date.now() + 8 * 3600 * 1000);
+  const p = n => String(n).padStart(2, '0');
+  return '北京时间 ' + now.getUTCFullYear() + '-' + p(now.getUTCMonth() + 1)
+    + '-' + p(now.getUTCDate()) + ' ' + p(now.getUTCHours())
+    + ':' + p(now.getUTCMinutes()) + ':' + p(now.getUTCSeconds());
+}
+
+function startBeijingClock(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const tick = () => { el.textContent = beijingTimeText(); };
+  const loop = () => {
+    tick();
+    setTimeout(loop, 1000 - (Date.now() % 1000));
+  };
+  loop();
+}
+
+// 动态模块：从 /api/v1/modules 加载；模块目录删除或清单损坏时自动消失。
+async function loadPlatformModules() {
+  let data = null;
+  try {
+    const res = await fetch('/api/v1/modules?preview=1', { cache: 'no-store' });
+    data = await res.json();
+  } catch (error) {
+    return;
+  }
+  if (!data || !data.ok) return;
+  const known = new Set(MODULES.map(item => item.id));
+  (data.modules || []).forEach(mod => {
+    if (known.has(mod.id)) return;
+    const views = (mod.admin_views || []).map(view => ({
+      id: view.id,
+      slug: view.slug,
+      name: view.name,
+      index: view.index || '',
+      title: view.title || view.name,
+      sub: view.sub || ''
+    }));
+    if (!views.length) {
+      views.push({
+        id: 'mod-' + mod.id + '-overview',
+        slug: 'overview',
+        name: '模块概览',
+        index: '一',
+        title: mod.name,
+        sub: '由模块清单动态接入'
+      });
+    }
+    MODULES.push({
+      id: mod.id,
+      name: mod.name,
+      seal: (mod.name || '模').slice(0, 1),
+      desc: mod.description || '',
+      entry: mod.entry || ('/m/' + mod.id + '/'),
+      status: 'online',
+      statusText: '运行中',
+      views,
+      stats: () => [
+        { label: '版本', value: mod.version || '—' },
+        { label: '访问', value: mod.requires_login ? '需登录' : '公开' }
+      ]
+    });
+    views.forEach(view => {
+      VIEWS[view.id] = Object.assign({}, view, { moduleId: mod.id, moduleName: mod.name });
+      VIEW_HASH[view.id] = '#/' + mod.id + '/' + view.slug;
+    });
+
+    const main = document.querySelector('.main');
+    views.forEach((view, index) => {
+      if (document.querySelector('.view[data-view="' + view.id + '"]')) return;
+      const panel = document.createElement('section');
+      panel.className = 'view';
+      panel.dataset.view = view.id;
+      panel.hidden = true;
+      const box = document.createElement('div');
+      box.className = 'panel';
+      const head = document.createElement('div');
+      head.className = 'panel-head';
+      const info = document.createElement('div');
+      const title = document.createElement('h2');
+      title.textContent = view.title || mod.name;
+      const sub = document.createElement('p');
+      sub.className = 'sub';
+      sub.textContent = view.sub || mod.description || '';
+      info.append(title, sub);
+      head.appendChild(info);
+      box.appendChild(head);
+      if (index === 0) {
+        const body = document.createElement('div');
+        body.className = 'module-dynamic-body';
+        const note = document.createElement('p');
+        note.className = 'sub';
+        note.textContent = '模块状态：正在读取…';
+        body.appendChild(note);
+        box.appendChild(body);
+      }
+      panel.appendChild(box);
+      main.appendChild(panel);
+    });
+
+    const primaryView = views[0];
+    if (!VIEW_LOADERS[primaryView.id]) VIEW_LOADERS[primaryView.id] = async () => {
+      let status = null;
+      try {
+        status = await api('/v1/modules/' + mod.id + '/status');
+      } catch (error) {
+        status = null;
+      }
+      const body = document.querySelector(
+        '.view[data-view="' + primaryView.id + '"] .module-dynamic-body'
+      );
+      if (!body) return;
+      body.textContent = '';
+      const rows = status && typeof status === 'object'
+        ? Object.keys(status).filter(key => key !== 'ok')
+        : [];
+      if (!rows.length) {
+        const note = document.createElement('p');
+        note.className = 'sub';
+        note.textContent = '该模块未提供只读状态接口。';
+        body.appendChild(note);
+        return;
+      }
+      rows.forEach(key => {
+        const line = document.createElement('p');
+        line.className = 'sub';
+        line.textContent = key + '：' + String(status[key]);
+        body.appendChild(line);
+      });
+    };
+  });
+}
+
+async function bootAdmin() {
+  await loadPlatformModules();
+  renderNav();
+  startBeijingClock('adminClock');
+  checkSession();
+}
+
+bootAdmin();
+</script>
+</body>
+</html>

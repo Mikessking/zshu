@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 · zshu</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2318181b'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23f4f4f5' font-family='serif'%3E%E6%9E%A2%3C/text%3E%3C/svg%3E">
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('zshu-theme');
+    document.documentElement.dataset.theme = saved === 'dark' ? 'dark' : 'light';
+  } catch (error) {
+    document.documentElement.dataset.theme = 'light';
+  }
+})();
+</script>
+<style>
+  :root{
+    color-scheme:light;
+    --bg:#f4f5f6; --panel:#ffffff; --ink:#18181b; --muted:#71717a;
+    --line:#e4e4e7; --soft:#f6f6f7; --primary:#9c2b2b; --primary-hover:#812323;
+    --focus:rgba(156,43,43,.16); --danger:#b3261e; --ok:#2f6b4f;
+    --shadow:0 18px 50px rgba(24,24,27,.07);
+  }
+  html[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#101012; --panel:#18181b; --ink:#f4f4f5; --muted:#a1a1aa;
+    --line:#2a2a2e; --soft:#202024; --primary:#c44646; --primary-hover:#d45555;
+    --focus:rgba(196,70,70,.24); --danger:#f08a80; --ok:#7bc39a;
+    --shadow:0 18px 50px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;min-height:100vh;display:flex;flex-direction:column;
+    background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;
+    line-height:1.6;-webkit-font-smoothing:antialiased;
+    transition:background .25s ease,color .25s ease;
+  }
+  button,input{font:inherit}
+  .topbar{
+    width:100%;max-width:1180px;margin:0 auto;padding:20px 30px;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+  }
+  .brand{display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none}
+  .brand-mark{
+    width:31px;height:31px;border-radius:9px;background:var(--ink);color:var(--bg);
+    display:grid;place-items:center;font-family:Georgia,"Songti SC",serif;
+    font-size:17px;font-weight:700;line-height:1;
+  }
+  .brand-name{font-size:17px;font-weight:700;letter-spacing:-.01em}
+  .brand-sub{
+    margin-left:2px;padding:1px 7px;border:1px solid var(--line);border-radius:99px;
+    color:var(--muted);font-size:11px;line-height:1.5;
+  }
+  .theme-toggle{
+    display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;
+    color:var(--muted);font-size:12.5px;padding:6px 8px;border-radius:8px;cursor:pointer;
+    transition:color .15s ease,background .15s ease;
+  }
+  .theme-toggle:hover{color:var(--ink);background:var(--soft)}
+  .theme-toggle svg{width:15px;height:15px}
+  html[data-theme="light"] .icon-moon{display:none}
+  html[data-theme="dark"] .icon-sun{display:none}
+  .stage{
+    flex:1;width:100%;max-width:980px;margin:0 auto;padding:12px 30px 48px;
+    display:grid;grid-template-columns:minmax(0,1fr) 432px;gap:66px;align-items:center;
+  }
+  .intro{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+  .star-map{width:min(330px,100%);height:auto;color:var(--ink);opacity:.8}
+  .intro-caption{margin:0;color:var(--muted);font-size:13px;letter-spacing:.04em}
+  .auth-card{
+    background:var(--panel);border:1px solid var(--line);border-radius:18px;
+    padding:34px 34px 28px;box-shadow:var(--shadow);
+    animation:card-in .32s ease-out both;
+  }
+  @keyframes card-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .auth-head h1{margin:0 0 6px;font-size:26px;line-height:1.3;letter-spacing:-.02em}
+  .auth-head p{margin:0 0 24px;color:var(--muted);font-size:13px}
+  .field{margin-bottom:14px}
+  .field > label{display:block;margin-bottom:7px;font-size:12.5px;font-weight:600}
+  .field input{
+    width:100%;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:9px;
+    background:var(--panel);color:var(--ink);font-size:14px;outline:none;
+    transition:border-color .15s ease,box-shadow .15s ease;
+  }
+  .field input::placeholder{color:var(--muted);opacity:.72}
+  .field input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--focus)}
+  .input-wrap{position:relative}
+  .input-wrap input{padding-right:54px}
+  .reveal{
+    position:absolute;right:5px;top:50%;transform:translateY(-50%);
+    border:0;background:transparent;color:var(--muted);font-size:12px;
+    padding:6px 8px;border-radius:6px;cursor:pointer;
+  }
+  .reveal:hover{color:var(--ink);background:var(--soft)}
+  .form-tools{display:flex;justify-content:flex-end;margin:-4px 0 12px}
+  .link{
+    border:0;background:none;color:var(--primary);font-size:12.5px;
+    padding:0;cursor:pointer;
+  }
+  .link:hover{text-decoration:underline}
+  .msg{min-height:19px;margin:0 0 10px;font-size:12.5px;color:var(--danger)}
+  .msg.ok{color:var(--ok)}
+  .msg.info{color:var(--muted)}
+  .primary{
+    width:100%;height:42px;border:0;border-radius:9px;background:var(--primary);
+    color:#fff;font-size:14px;font-weight:600;cursor:pointer;
+    transition:background .15s ease,transform .05s ease;
+  }
+  .primary:hover{background:var(--primary-hover)}
+  .primary:active{transform:translateY(1px)}
+  .primary:disabled{opacity:.62;cursor:not-allowed}
+  .terms{margin:12px 0 0;text-align:center;color:var(--muted);font-size:11.5px;line-height:1.55}
+  .divider{display:flex;align-items:center;gap:12px;margin:20px 0 14px;color:var(--muted);font-size:11.5px}
+  .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+  .secondary{
+    width:100%;height:42px;display:flex;align-items:center;justify-content:center;gap:8px;
+    border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);
+    font-size:13px;cursor:pointer;transition:border-color .15s ease,background .15s ease;
+  }
+  .secondary:hover{border-color:var(--muted);background:var(--soft)}
+  .secondary svg{width:16px;height:16px;flex:none}
+  .card-foot{margin:20px 0 0;text-align:center;color:var(--muted);font-size:12.5px}
+  .card-foot .link{margin-left:4px}
+  .footbar{
+    width:100%;max-width:1180px;margin:0 auto;padding:18px 30px 22px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    color:var(--muted);font-size:11.5px;
+  }
+  .foot-links{display:flex;align-items:center;gap:10px}
+  .foot-links a{color:var(--muted)}
+  .foot-links a:hover{color:var(--ink)}
+  .foot-links i{width:1px;height:10px;background:var(--line)}
+  .link:focus-visible,.reveal:focus-visible,.theme-toggle:focus-visible,
+  .primary:focus-visible,.secondary:focus-visible{
+    outline:2px solid var(--primary);outline-offset:2px;
+  }
+  @media (max-width:900px){
+    .stage{grid-template-columns:1fr;max-width:470px;gap:24px;padding-top:4px}
+    .intro{display:none}
+    .topbar{padding:16px 20px}
+    .footbar{padding:16px 20px 20px}
+  }
+  @media (max-width:480px){
+    .stage{padding:4px 16px 28px}
+    .auth-card{padding:26px 20px 22px;border-radius:15px}
+    .brand-sub{display:none}
+    .theme-toggle span{display:none}
+    .footbar{flex-direction:column;justify-content:center;gap:5px}
+    .foot-links{flex-wrap:wrap;justify-content:center;row-gap:4px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="zshu 中枢首页">
+    <span class="brand-mark" aria-hidden="true">枢</span>
+    <span class="brand-name">zshu</span>
+    <span class="brand-sub">中枢</span>
+  </a>
+  <button class="theme-toggle" id="themeToggle" type="button" aria-label="切换主题">
+    <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4.2"></circle>
+      <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"></path>
+    </svg>
+    <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M20.3 14.1A8.6 8.6 0 0 1 9.9 3.7a8.7 8.7 0 1 0 10.4 10.4Z"></path>
+    </svg>
+    <span>切换主题</span>
+  </button>
+</header>
+
+<main class="stage">
+  <section class="intro" aria-hidden="true">
+    <svg class="star-map" viewBox="0 0 320 280" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="160" cy="142" r="104" stroke-dasharray="2 8" opacity=".45"></circle>
+      <circle cx="160" cy="142" r="78" opacity=".22"></circle>
+      <ellipse cx="160" cy="142" rx="128" ry="44" transform="rotate(-24 160 142)" stroke-dasharray="1.5 7" opacity=".5"></ellipse>
+      <path d="M92 142c26-32 110-32 136 0-26 32-110 32-136 0Z"></path>
+      <circle cx="160" cy="142" r="25" opacity=".75"></circle>
+      <circle cx="160" cy="142" r="10" fill="currentColor" stroke="none"></circle>
+      <circle cx="167" cy="135" r="3.2" fill="var(--panel)" stroke="none"></circle>
+      <path d="M46 88 82 60l30 24" opacity=".65"></path>
+      <path d="M224 202l28 20 22-18" opacity=".55"></path>
+      <path d="m52 78 3.2 8.2 8.2 3.2-8.2 3.2L52 101l-3.2-8.4L40.6 89.4l8.2-3.2Z" fill="var(--primary)" stroke="none" opacity=".85"></path>
+      <path d="m112 54 2.4 6.2 6.2 2.4-6.2 2.4-2.4 6.2-2.4-6.2-6.2-2.4 6.2-2.4Z" fill="currentColor" stroke="none" opacity=".55"></path>
+      <path d="m244 58 3 7.7 7.7 3-7.7 3-3 7.7-3-7.7-7.7-3 7.7-3Z" fill="currentColor" stroke="none" opacity=".65"></path>
+      <path d="m258 218 2.2 5.6 5.6 2.2-5.6 2.2-2.2 5.6-2.2-5.6-5.6-2.2 5.6-2.2Z" fill="var(--primary)" stroke="none" opacity=".7"></path>
+      <path d="M236 44a23 23 0 1 0 18 34 27 27 0 1 1-18-34Z" opacity=".5"></path>
+      <circle cx="70" cy="196" r="2.6" fill="currentColor" stroke="none" opacity=".45"></circle>
+      <circle cx="264" cy="128" r="2.2" fill="currentColor" stroke="none" opacity=".4"></circle>
+      <circle cx="198" cy="232" r="2.2" fill="currentColor" stroke="none" opacity=".35"></circle>
+    </svg>
+    <p class="intro-caption">把每一次好奇，都交给天枢。</p>
+  </section>
+
+  <section class="auth-card" aria-labelledby="authTitle">
+    <div class="auth-head">
+      <h1 id="authTitle">欢迎回来</h1>
+      <p id="authSub">登录你的 zshu 账户。</p>
+    </div>
+
+    <form id="authForm" novalidate>
+      <div class="field">
+        <label for="usernameInput">用户名</label>
+        <input id="usernameInput" name="username" type="text" maxlength="20"
+               autocomplete="username" spellcheck="false" placeholder="4–20 位，字母开头">
+      </div>
+
+      <div class="field">
+        <label for="passwordInput">密码</label>
+        <div class="input-wrap">
+          <input id="passwordInput" name="password" type="password" maxlength="32"
+                 autocomplete="current-password" placeholder="请输入密码">
+          <button class="reveal" type="button" data-target="passwordInput" aria-label="显示密码">显示</button>
+        </div>
+      </div>
+
+      <div class="field" id="confirmField" hidden>
+        <label for="confirmPasswordInput">确认密码</label>
+        <div class="input-wrap">
+          <input id="confirmPasswordInput" name="confirm" type="password" maxlength="32"
+                 autocomplete="new-password" placeholder="再次输入密码">
+          <button class="reveal" type="button" data-target="confirmPasswordInput" aria-label="显示密码">显示</button>
+        </div>
+      </div>
+
+      <div class="form-tools" id="forgotRow">
+        <button class="link" id="forgotBtn" type="button">忘记密码？</button>
+      </div>
+
+      <p class="msg" id="authMsg" role="status" aria-live="polite"></p>
+      <button class="primary" id="authSubmit" type="submit">登录</button>
+      <p class="terms" id="termsText">继续即表示登录会话仅保存在部署服务器，不会上传到第三方。</p>
+    </form>
+
+    <div class="divider"><span>其他方式</span></div>
+    <button class="secondary" id="switchModeBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="9" cy="8" r="3.4"></circle>
+        <path d="M3.4 19.2c.6-3.1 2.8-4.9 5.6-4.9s5 1.8 5.6 4.9"></path>
+        <path d="M18.4 7v6M15.4 10h6"></path>
+      </svg>
+      <span id="switchModeText">注册新账号</span>
+    </button>
+
+    <p class="card-foot"><span id="footPrompt">还没有账号？</span><button class="link" id="footSwitch" type="button">创建账号</button></p>
+  </section>
+</main>
+
+<footer class="footbar">
+  <span>zshu · 做好用的系统。</span>
+  <span class="foot-links">
+    <a href="/privacy">隐私政策</a><i aria-hidden="true"></i>
+    <a href="/terms">服务条款</a><i aria-hidden="true"></i>
+    <a href="/support">帮助与支持</a><i aria-hidden="true"></i>
+    <span>数据保存在部署服务器</span>
+  </span>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var API = '/api';
+  var state = { mode: 'login', busy: false };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function setMessage(text, kind) {
+    var el = $('authMsg');
+    el.textContent = text || '';
+    el.classList.remove('ok', 'info');
+    if (kind) el.classList.add(kind);
+  }
+
+  function submitLabel() {
+    return state.mode === 'login' ? '登录' : '注册并登录';
+  }
+
+  function setBusy(busy, label) {
+    state.busy = busy;
+    var button = $('authSubmit');
+    button.disabled = busy;
+    button.textContent = busy ? (label || '请稍候…') : submitLabel();
+  }
+
+  function setMode(next, focus) {
+    state.mode = next === 'register' ? 'register' : 'login';
+    var isLogin = state.mode === 'login';
+    $('authTitle').textContent = isLogin ? '欢迎回来' : '创建账号';
+    $('authSub').textContent = isLogin ? '登录你的 zshu 账户。' : '注册你的 zshu 账户。';
+    $('authSubmit').textContent = submitLabel();
+    $('confirmField').hidden = isLogin;
+    $('forgotRow').hidden = !isLogin;
+    $('switchModeText').textContent = isLogin ? '注册新账号' : '使用已有账号登录';
+    $('footPrompt').textContent = isLogin ? '还没有账号？' : '已有账号？';
+    $('footSwitch').textContent = isLogin ? '创建账号' : '返回登录';
+    $('termsText').textContent = isLogin
+      ? '继续即表示登录会话仅保存在部署服务器，不会上传到第三方。'
+      : '密码仅保存单向哈希；注册后即可使用已启用模块。';
+    $('passwordInput').autocomplete = isLogin ? 'current-password' : 'new-password';
+    $('passwordInput').value = '';
+    $('confirmPasswordInput').value = '';
+    setMessage('');
+    if (focus) $('usernameInput').focus();
+  }
+
+  function api(path, payload) {
+    return fetch(API + path, {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (data) {
+        if (!response.ok || data.ok === false) {
+          var error = new Error(data.error || ('请求失败 ' + response.status));
+          error.status = response.status;
+          throw error;
+        }
+        return data;
+      });
+    });
+  }
+
+  function checkSession() {
+    fetch('/api/auth/me', { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (response) {
+        if (!response.ok) return null;
+        return response.json().catch(function () { return null; });
+      })
+      .then(function (data) {
+        if (data && data.ok && data.user) location.replace('/me');
+      })
+      .catch(function () {});
+  }
+
+  document.querySelectorAll('.reveal').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var input = $(button.dataset.target);
+      if (!input) return;
+      var showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      button.textContent = showing ? '显示' : '隐藏';
+      button.setAttribute('aria-label', showing ? '显示密码' : '隐藏密码');
+    });
+  });
+
+  $('themeToggle').addEventListener('click', function () {
+    var root = document.documentElement;
+    var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try { localStorage.setItem('zshu-theme', next); } catch (error) {}
+  });
+
+  $('forgotBtn').addEventListener('click', function () {
+    setMessage('请联系本机管理员重置密码，重置后即可用新密码登录。', 'info');
+  });
+
+  $('switchModeBtn').addEventListener('click', function () {
+    setMode(state.mode === 'login' ? 'register' : 'login', true);
+  });
+  $('footSwitch').addEventListener('click', function () {
+    setMode(state.mode === 'login' ? 'register' : 'login', true);
+  });
+
+  $('authForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+    if (state.busy) return;
+
+    var username = $('usernameInput').value.trim();
+    var password = $('passwordInput').value;
+    var confirm = $('confirmPasswordInput').value;
+    var isLogin = state.mode === 'login';
+
+    if (!username || !password) {
+      setMessage('请输入用户名和密码');
+      (!username ? $('usernameInput') : $('passwordInput')).focus();
+      return;
+    }
+    if (!isLogin && password !== confirm) {
+      setMessage('两次输入的密码不一致');
+      $('confirmPasswordInput').focus();
+      return;
+    }
+
+    setBusy(true, isLogin ? '正在登录…' : '正在注册…');
+    var registered = false;
+    api(isLogin ? '/auth/login' : '/auth/register', { username: username, password: password })
+      .then(function () {
+        if (!isLogin) {
+          registered = true;
+          setMessage('注册成功，正在登录…', 'ok');
+          return api('/auth/login', { username: username, password: password });
+        }
+        return null;
+      })
+      .then(function () {
+        setMessage('登录成功，正在进入个人中心…', 'ok');
+        location.replace('/me');
+      })
+      .catch(function (error) {
+        if (registered) {
+          setMode('login', true);
+          $('usernameInput').value = username;
+          setMessage('注册成功，请使用新账号登录。', 'ok');
+          return;
+        }
+        setMessage(error.message || '操作失败，请稍后重试');
+      })
+      .then(function () {
+        setBusy(false);
+      });
+  });
+
+  setMode('login');
+  checkSession();
+})();
+</script>
+</body>
+</html>

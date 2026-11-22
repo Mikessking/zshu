@@ -1,0 +1,26 @@
+name: Zshu
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    PRODUCT_BUNDLE_IDENTIFIER: com.example.zshu
+    INFOPLIST_FILE: Zshu/Info.plist
+    CODE_SIGN_ENTITLEMENTS: Zshu/Zshu.entitlements
+targets:
+  Zshu:
+    type: application
+    platform: iOS
+    sources:
+      - path: Zshu
+        excludes:
+          - Info.plist
+          - Zshu.entitlements
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"

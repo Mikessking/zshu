@@ -1,0 +1,18 @@
+{
+  "id": "network",
+  "name": "公网与网关",
+  "core": true,
+  "removable": false,
+  "entry": "/admin/network/public",
+  "views": [
+    {"id": "network-public", "slug": "public", "name": "公网访问", "path": "admin/public.html", "read_only": true},
+    {"id": "network-gateway", "slug": "gateway", "name": "网关总览", "path": "admin/gateway.html", "read_only": true},
+    {"id": "network-tls", "slug": "tls", "name": "TLS 证书", "path": "admin/tls.html", "read_only": true},
+    {"id": "network-cert", "slug": "cert", "name": "证书续期", "path": "admin/cert.html", "read_only": true},
+    {"id": "network-esa", "slug": "esa", "name": "ESA 缓存", "path": "admin/esa.html", "read_only": true},
+    {"id": "network-firewall", "slug": "firewall", "name": "防火墙", "path": "admin/firewall.html", "read_only": true},
+    {"id": "network-dns", "slug": "dns", "name": "DNS/TLS 检查", "path": "admin/dns.html", "read_only": true}
+  ],
+  "providers": ["tls", "cert_renew", "esa"],
+  "data": "data/network.db"
+}
