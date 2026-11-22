@@ -1,0 +1,75 @@
+package com.example.zshu.data
+
+import android.content.Context
+import com.example.zshu.config.AppConfig
+import kotlinx.serialization.Serializable
+import java.io.File
+
+/** 按用户分文件保存，7 天过期、最多 200 条、总量不超过 20MB。 */
+class OfflineCache(context: Context) {
+    @Serializable
+    data class Stored(
+        val savedAt: Long = 0,
+        val lastSync: Long = 0,
+        val records: List<CastRecord> = emptyList()
+    )
+
+    private val dir = File(context.applicationContext.filesDir, "offline").apply { mkdirs() }
+    private val json = ApiClient.json
+
+    fun load(userId: Int): Stored {
+        val file = file(userId)
+        if (!file.exists()) return Stored()
+        val stored = runCatching {
+            json.decodeFromString(Stored.serializer(), file.readText())
+        }.getOrNull() ?: return Stored()
+        if (System.currentTimeMillis() - stored.savedAt > AppConfig.cacheTtlSeconds * 1000) {
+            file.delete()
+            return Stored()
+        }
+        return stored
+    }
+
+    fun merge(
+        userId: Int,
+        casts: List<CastRecord>,
+        deleted: List<Int>,
+        serverTime: Long
+    ): Stored {
+        val current = load(userId)
+        val byId = LinkedHashMap<Int, CastRecord>()
+        current.records.forEach { byId[it.id] = it }
+        deleted.forEach { byId.remove(it) }
+        casts.forEach { byId[it.id] = it }
+
+        var records = byId.values
+            .sortedByDescending { it.ts }
+            .take(AppConfig.maxCachedRecords)
+        var stored = Stored(
+            savedAt = System.currentTimeMillis(),
+            lastSync = maxOf(current.lastSync, serverTime),
+            records = records
+        )
+        var text = json.encodeToString(Stored.serializer(), stored)
+        while (text.toByteArray(Charsets.UTF_8).size > AppConfig.maxCacheBytes && records.isNotEmpty()) {
+            records = records.dropLast(1)
+            stored = stored.copy(records = records)
+            text = json.encodeToString(Stored.serializer(), stored)
+        }
+        writeAtomic(file(userId), text)
+        return stored
+    }
+
+    fun clear(userId: Int) {
+        file(userId).delete()
+    }
+
+    private fun file(userId: Int) = File(dir, "records-$userId.json")
+
+    private fun writeAtomic(target: File, text: String) {
+        val temp = File(target.parentFile, target.name + ".tmp")
+        temp.writeText(text)
+        if (target.exists()) target.delete()
+        temp.renameTo(target)
+    }
+}

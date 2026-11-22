@@ -3,11 +3,14 @@ package com.example.zshu.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.zshu.data.SessionEvents
+import com.example.zshu.data.SessionExpiredException
 import com.example.zshu.data.User
 import com.example.zshu.data.ZshuRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -25,10 +28,20 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            SessionEvents.expired.collect {
+                _state.value = AuthState(
+                    restoring = false,
+                    error = "登录已过期，请重新登录"
+                )
+            }
+        }
+        viewModelScope.launch {
             _state.value = try {
                 AuthState(restoring = false, user = repo.restore())
+            } catch (error: SessionExpiredException) {
+                AuthState(restoring = false, error = error.message)
             } catch (error: Exception) {
-                AuthState(restoring = false)
+                AuthState(restoring = false, error = error.message)
             }
         }
     }

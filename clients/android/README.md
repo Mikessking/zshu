@@ -10,11 +10,19 @@ iOS 工程保留在 `clients/ios`，接口契约不变。
 - Android SDK 35（compileSdk / targetSdk 35，minSdk 26）
 
 在 Android Studio 中直接打开 `clients/android`，等待 Gradle 同步完成即可。
-命令行构建需要本机已安装 Gradle 8.9+：
+仓库已带 Gradle Wrapper（8.9），首次构建会自动下载 Gradle：
+
+```powershell
+cd clients/android
+.\gradlew.bat :app:assembleDebug
+```
+
+macOS / Linux：
 
 ```bash
 cd clients/android
-gradle :app:assembleDebug
+chmod +x gradlew
+./gradlew :app:assembleDebug
 ```
 
 > 当前开发机是 Windows 内网机密机，没有 JDK/Android SDK，因此工程未在本机编译；
@@ -82,3 +90,11 @@ keytool -list -v -keystore ~/.android/debug.keystore \
 4. 超过 200 条或 20MB 时按时间倒序剔除最旧记录；7 天后整份缓存自动失效。
 
 Token 保存在 `EncryptedSharedPreferences`，不进入离线缓存文件。
+
+## 7. 登录会话
+
+- Access Token 过期时，任意接口遇到 401 会自动用 Refresh Token 换新并重试一次。
+- 多个请求同时 401 时只刷新一次，其余请求等待后直接重试。
+- Refresh Token 也失效时清空本地令牌并回到登录页。
+- 临时断网不会清空令牌，恢复网络后可继续重试。
+- 登录和刷新接口本身不会触发二次刷新，避免循环。

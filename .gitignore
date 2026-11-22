@@ -1,9 +1,9 @@
 # 运行数据：只留在本机与服务器本地，绝不进 Git
-data/
-runtime/
-_backup/
-superadmin.vault
-superadmin.key
+/data/
+/runtime/
+/_backup/
+/superadmin.vault
+/superadmin.key
 modules/*/data/
 core/network/data/
 *.db
@@ -12,7 +12,7 @@ core/network/data/
 *.db-shm
 
 # 证书与推送密钥
-140证书/
+/140证书/
 *.p8
 *firebase-adminsdk*.json
 *service-account*.json
