@@ -74,17 +74,25 @@ data class CastRequest(
 )
 
 @Serializable
-data class CastInfo(
+data class HexagramSummary(
     val name: String,
+    val meaning: String? = null,
+    val bin: String? = null,
+    @SerialName("order_no") val orderNo: Int? = null
+)
+
+@Serializable
+data class CastInfo(
+    val ben: HexagramSummary,
     val detail: String? = null,
-    val tiyong: String? = null
+    val tiyong: String? = null,
+    @SerialName("record_id") val recordId: Int? = null
 )
 
 @Serializable
 data class CastResponse(
     val ok: Boolean,
-    val cast: CastInfo,
-    @SerialName("record_id") val recordId: Int? = null
+    val cast: CastInfo
 )
 
 @Serializable

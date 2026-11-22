@@ -105,7 +105,7 @@ fun CastScreen() {
             Spacer(Modifier.height(20.dp))
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text(info.name, style = MaterialTheme.typography.titleLarge)
+                    Text(info.ben.name, style = MaterialTheme.typography.titleLarge)
                     info.detail?.let {
                         Spacer(Modifier.height(6.dp))
                         Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
