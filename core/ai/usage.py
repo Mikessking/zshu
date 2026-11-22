@@ -70,7 +70,6 @@ def acquire_slot(user: dict, ip: str, task: str):
             raise ApiError("当前网络今日解卦次数过多，请明日再来", 429)
 
         _INFLIGHT.add(user_id)
-        _LAST_CALL[user_id] = time.monotonic()
 
     try:
         usage_id = store.start_usage(task, user, ip, day)
@@ -78,6 +77,8 @@ def acquire_slot(user: dict, ip: str, task: str):
         # 写库失败时必须释放占位，否则该用户会一直被判定为“解卦进行中”。
         release_slot(user_id)
         raise
+    # 只有占位真正落库后才进入冷却期，避免存储故障导致重试被误拦截。
+    _LAST_CALL[user_id] = time.monotonic()
     return usage_id, daily_limit - used
 
 

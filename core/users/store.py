@@ -354,6 +354,7 @@ def delete_user(user_id: int) -> dict:
     ai_store.delete_user_data(int(user_id))
     with connect() as conn:
         conn.execute("DELETE FROM user_prefs WHERE user_id = ?", (int(user_id),))
+        conn.execute("DELETE FROM recovery_requests WHERE user_id = ?", (int(user_id),))
         conn.execute("DELETE FROM users WHERE id = ?", (int(user_id),))
     return {"id": int(row["id"]), "username": row["username"]}
 

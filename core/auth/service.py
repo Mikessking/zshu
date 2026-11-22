@@ -80,7 +80,7 @@ def change_password(user_id: int, old_password: str, new_password: str) -> str:
 
     candidate = users._hash_password(old_password, row["salt"], row["iterations"])
     if not hmac.compare_digest(candidate, row["password_hash"]):
-        raise AuthError("原密码不正确", 400)
+        raise AuthError("原密码不正确", 400, "wrong_password")
 
     salt = users.secrets.token_hex(16)
     password_hash = users._hash_password(new_password, salt, users.PBKDF2_ITERATIONS)

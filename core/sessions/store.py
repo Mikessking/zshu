@@ -61,6 +61,23 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def _insert_session(conn, user_id, scope, client, device_id, token, refresh, now):
+    conn.execute(
+        "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, scope, "
+        "client, device_id, refresh_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            _hash(token),
+            int(user_id),
+            now,
+            now + SESSION_TTL,
+            scope,
+            "app" if client == "app" else "web",
+            str(device_id or "")[:80],
+            _hash(refresh) if refresh else "",
+        ),
+    )
+
+
 def create_session(
     user_id: int,
     scope: str = "front",
@@ -76,19 +93,8 @@ def create_session(
     refresh = secrets.token_urlsafe(48) if with_refresh else ""
     with connect() as conn:
         conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
-        conn.execute(
-            "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, scope, "
-            "client, device_id, refresh_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                _hash(token),
-                user_id,
-                now,
-                now + SESSION_TTL,
-                scope,
-                "app" if client == "app" else "web",
-                str(device_id or "")[:80],
-                _hash(refresh) if refresh else "",
-            ),
+        _insert_session(
+            conn, user_id, scope, client, device_id, token, refresh, now
         )
     if with_refresh:
         return token, refresh
@@ -131,10 +137,14 @@ def refresh_session(refresh_token: str):
     """用刷新令牌换新访问令牌，旧会话记录立即失效。
 
     轮换后保留原会话的 client 与 device_id，避免刷新一次就丢失设备标识。
+    删除旧会话与写入新会话在同一事务内完成：任一步失败都会回滚，
+    不会出现“旧令牌已失效、新令牌未写入”的登出状态。
     """
     if not refresh_token:
         raise ValueError("缺少刷新令牌")
     now = int(time.time())
+    token = secrets.token_urlsafe(32)
+    refresh = secrets.token_urlsafe(48)
     with connect() as conn:
         conn.row_factory = sqlite3.Row
         row = conn.execute(
@@ -149,15 +159,18 @@ def refresh_session(refresh_token: str):
         consumed = conn.execute(
             "DELETE FROM sessions WHERE id = ?", (row["id"],)
         ).rowcount
-    if int(consumed or 0) != 1:
-        raise ValueError("刷新令牌无效或已过期")
-    token, refresh = create_session(
-        row["user_id"],
-        row["scope"],
-        client=row["client"] or "app",
-        device_id=row["device_id"] or "",
-        with_refresh=True,
-    )
+        if int(consumed or 0) != 1:
+            raise ValueError("刷新令牌无效或已过期")
+        _insert_session(
+            conn,
+            row["user_id"],
+            row["scope"],
+            row["client"] or "app",
+            row["device_id"] or "",
+            token,
+            refresh,
+            now,
+        )
     user = get_session_user(token, row["scope"])
     return token, refresh, user
 

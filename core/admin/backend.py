@@ -193,6 +193,7 @@ def _deploy_check(handler) -> None:
         and dir_writable(config.USER_DB_PATH)
         and dir_writable(config.ADMIN_DB_PATH)
         and dir_writable(config.NETWORK_DB_PATH)
+        and dir_writable(config.AI_DB_PATH)
     )
     forwarded_proto = (handler.headers.get("X-Forwarded-Proto") or "").lower()
     https = handler.is_https()
@@ -294,6 +295,7 @@ def _deploy_check(handler) -> None:
             "journal_db": str(config.JOURNAL_DB_PATH),
             "users_db": str(config.USER_DB_PATH),
             "records_db": str(config.TIANSHU_DB_PATH),
+            "ai_db": str(config.AI_DB_PATH),
             "logs_db_size": config.DB_PATH.stat().st_size if config.DB_PATH.exists() else 0,
             "journal_db_size": config.JOURNAL_DB_PATH.stat().st_size if config.JOURNAL_DB_PATH.exists() else 0,
             "log_max_rows": config.MAX_LOG_ROWS,

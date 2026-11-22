@@ -4,6 +4,9 @@ import android.content.Context
 import com.example.zshu.config.AppConfig
 import kotlinx.serialization.Serializable
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 private fun defaultCacheDir(context: Context): File =
     File(context.applicationContext.filesDir, "offline")
@@ -88,8 +91,21 @@ class OfflineCache private constructor(private val dir: File) {
     private fun writeAtomic(target: File, text: String) {
         val temp = File(target.parentFile, target.name + ".tmp")
         temp.writeText(text)
-        if (target.exists()) target.delete()
-        temp.renameTo(target)
+        // 同一目录内原子替换：写入失败时旧缓存仍然可用，不会出现文件丢失。
+        try {
+            Files.move(
+                temp.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE
+            )
+        } catch (error: AtomicMoveNotSupportedException) {
+            Files.move(
+                temp.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING
+            )
+        }
     }
 
     companion object {

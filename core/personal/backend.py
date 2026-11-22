@@ -6,6 +6,8 @@
 
 from urllib.parse import parse_qs, urlparse
 
+from core import ratelimit
+from core.auth.errors import AuthError
 from core.logging import store as platform_log
 from core.modules import registry as module_registry
 from core.auth import service
@@ -41,6 +43,11 @@ def password(handler) -> None:
     if not user:
         handler.send_json({"ok": False, "error": "请先登录"}, 401)
         return
+    client = handler.client_ip()
+    action = "password"
+    if not ratelimit.sensitive_allowed(user["id"], client, action):
+        handler.send_json({"ok": False, "error": "密码尝试过于频繁，请稍后再试"}, 429)
+        return
     data = handler.read_json_body()
     bearer = handler.bearer_token()
     is_app = bool(bearer) or str(data.get("client") or "").lower() == "app"
@@ -49,9 +56,15 @@ def password(handler) -> None:
         data.get("device_id") or (meta or {}).get("device_id") or ""
     )[:80]
 
-    service.change_password(
-        user["id"], data.get("old_password", ""), data.get("new_password", "")
-    )
+    try:
+        service.change_password(
+            user["id"], data.get("old_password", ""), data.get("new_password", "")
+        )
+    except AuthError as exc:
+        if getattr(exc, "code", "") == "wrong_password":
+            ratelimit.record_sensitive_failure(user["id"], client, action)
+        raise
+    ratelimit.clear_sensitive_failures(user["id"], action)
 
     if is_app:
         access_token, refresh_token = sessions.create_session(
@@ -225,13 +238,20 @@ def deregister(handler) -> None:
     if not user:
         handler.send_json({"ok": False, "error": "请先登录"}, 401)
         return
+    client = handler.client_ip()
+    action = "deregister"
+    if not ratelimit.sensitive_allowed(user["id"], client, action):
+        handler.send_json({"ok": False, "error": "密码尝试过于频繁，请稍后再试"}, 429)
+        return
     data = handler.read_json_body()
     if str(data.get("confirm") or "").strip().upper() != "DELETE":
         handler.send_json({"ok": False, "error": "请输入 DELETE 确认注销"}, 400)
         return
     if not users.verify_user_password(user["id"], data.get("password", "")):
+        ratelimit.record_sensitive_failure(user["id"], client, action)
         handler.send_json({"ok": False, "error": "当前密码不正确"}, 400)
         return
+    ratelimit.clear_sensitive_failures(user["id"], action)
 
     module_results = module_registry.purge_user_data(user["id"])
     failures = [item for item in module_results if not item.get("ok")]

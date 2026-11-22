@@ -19,12 +19,18 @@ REGISTER_DAILY_LIMIT = max(
 LOG_WRITE_LIMIT = max(10, int(os.environ.get("MEIHUA_LOG_WRITE_PER_MIN", "60")))
 LOG_WRITE_WINDOW = 60
 RECOVERY_HOURLY_LIMIT = max(1, int(os.environ.get("MEIHUA_RECOVERY_HOURLY", "3")))
+# 改密、注销等需要再次校验密码的敏感操作：只统计失败次数。
+SENSITIVE_WINDOW = 600
+SENSITIVE_USER_MAX = max(1, int(os.environ.get("MEIHUA_SENSITIVE_USER_MAX", "10")))
+SENSITIVE_IP_MAX = max(1, int(os.environ.get("MEIHUA_SENSITIVE_IP_MAX", "30")))
 
 _LOGIN_ATTEMPTS = {}
 _LOGIN_IP_ATTEMPTS = {}
 _REGISTER_ATTEMPTS = {}
 _LOG_WRITE_ATTEMPTS = {}
 _RECOVERY_ATTEMPTS = {}
+_SENSITIVE_USER_ATTEMPTS = {}
+_SENSITIVE_IP_ATTEMPTS = {}
 _LOCK = threading.Lock()
 
 
@@ -111,3 +117,45 @@ def log_write_allowed(ip: str) -> bool:
         _LOG_WRITE_ATTEMPTS[ip] = stamps
         _trim(_LOG_WRITE_ATTEMPTS, 20000)
         return True
+
+
+def _recent_failures(store: dict, key, now: float) -> list:
+    stamps = [t for t in store.get(key, []) if now - t < SENSITIVE_WINDOW]
+    if stamps:
+        store[key] = stamps
+    else:
+        store.pop(key, None)
+    return stamps
+
+
+def sensitive_allowed(user_id: int, ip: str, action: str) -> bool:
+    """敏感操作（改密、注销）失败次数限流，按用户与 IP 双维度。"""
+    now = time.monotonic()
+    action = str(action)[:20]
+    user_key = (action, int(user_id))
+    ip_key = (action, str(ip or ""))
+    with _LOCK:
+        user_attempts = _recent_failures(_SENSITIVE_USER_ATTEMPTS, user_key, now)
+        ip_attempts = _recent_failures(_SENSITIVE_IP_ATTEMPTS, ip_key, now)
+        _trim(_SENSITIVE_USER_ATTEMPTS, 20000)
+        _trim(_SENSITIVE_IP_ATTEMPTS, 20000)
+        return (
+            len(user_attempts) < SENSITIVE_USER_MAX
+            and len(ip_attempts) < SENSITIVE_IP_MAX
+        )
+
+
+def record_sensitive_failure(user_id: int, ip: str, action: str) -> None:
+    now = time.monotonic()
+    action = str(action)[:20]
+    with _LOCK:
+        _SENSITIVE_USER_ATTEMPTS.setdefault((action, int(user_id)), []).append(now)
+        _SENSITIVE_IP_ATTEMPTS.setdefault((action, str(ip or "")), []).append(now)
+        _trim(_SENSITIVE_USER_ATTEMPTS, 20000)
+        _trim(_SENSITIVE_IP_ATTEMPTS, 20000)
+
+
+def clear_sensitive_failures(user_id: int, action: str) -> None:
+    """成功通过密码校验后清除该用户的失败计数；IP 维度保留，防止换号绕过。"""
+    with _LOCK:
+        _SENSITIVE_USER_ATTEMPTS.pop((str(action)[:20], int(user_id)), None)
