@@ -160,4 +160,5 @@ cd clients/android
 
 - `SessionRefresherTest`：并发 401 只刷新一次、已刷新跳过、刷新令牌缺失、刷新令牌被拒、断网保留令牌；
 - `OfflineCacheTest`：删除墓碑、去重排序、200 条上限、7 天过期、按用户清理；
-- `UiErrorTest`：426/403/429/网络错误/登录失败/会话过期的提示映射。
+- `UiErrorTest`：426/403/429/网络错误/登录失败/会话过期的提示映射；
+- `CastModelTest`：按服务端真实响应校验本卦/互卦/变卦/错卦/综卦、六爻与 `record_id` 解析。

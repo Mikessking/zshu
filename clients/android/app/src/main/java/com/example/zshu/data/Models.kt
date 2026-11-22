@@ -67,8 +67,8 @@ data class SyncResponse(
 
 @Serializable
 data class CastRequest(
-    val mode: String = "number",
-    val numbers: List<Int>,
+    val mode: String = "random",
+    val numbers: List<Int> = emptyList(),
     val question: String,
     val save: Boolean = true
 )
@@ -82,8 +82,25 @@ data class HexagramSummary(
 )
 
 @Serializable
+data class CastLine(
+    val index: Int,
+    val position: String,
+    val name: String,
+    val value: Int,
+    val yang: Boolean,
+    val moving: Boolean
+)
+
+@Serializable
 data class CastInfo(
     val ben: HexagramSummary,
+    val hu: HexagramSummary? = null,
+    val bian: HexagramSummary? = null,
+    val cuo: HexagramSummary? = null,
+    val zong: HexagramSummary? = null,
+    val lines: List<CastLine> = emptyList(),
+    @SerialName("lines_text") val linesText: String? = null,
+    @SerialName("moving_text") val movingText: String? = null,
     val detail: String? = null,
     val tiyong: String? = null,
     @SerialName("record_id") val recordId: Int? = null

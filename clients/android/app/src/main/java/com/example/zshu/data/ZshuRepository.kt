@@ -39,8 +39,8 @@ class ZshuRepository(context: Context = ZshuApp.instance) {
         TokenStore.clear()
     }
 
-    suspend fun cast(numbers: List<Int>, question: String): CastInfo =
-        call { api.cast(CastRequest(numbers = numbers, question = question)) }.cast
+    suspend fun cast(mode: String, numbers: List<Int>, question: String): CastInfo =
+        call { api.cast(CastRequest(mode = mode, numbers = numbers, question = question)) }.cast
 
     suspend fun loadCache(userId: Int): OfflineCache.Stored =
         withContext(Dispatchers.IO) { cache.load(userId) }
