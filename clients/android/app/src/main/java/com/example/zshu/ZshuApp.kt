@@ -5,13 +5,17 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
 import com.example.zshu.data.ApiClient
+import com.example.zshu.data.LocalPrefs
 import com.example.zshu.data.TokenStore
+import com.example.zshu.ui.theme.ThemeStore
 
 class ZshuApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
         TokenStore.init(this)
+        ThemeStore.init(this)
+        LocalPrefs.init(this)
         ApiClient.init()
         createNotificationChannel()
     }

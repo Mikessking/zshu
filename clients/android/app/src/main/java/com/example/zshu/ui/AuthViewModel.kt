@@ -79,6 +79,19 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** 账号注销成功后调用：本地 Token 与缓存已由仓库清理，这里只切回登录页。 */
+    fun accountDeleted() {
+        viewModelScope.launch {
+            runCatching {
+                PushHelper.unregisterStoredToken(getApplication<Application>())
+            }
+            _state.value = AuthState(
+                restoring = false,
+                error = UiError("账号已注销", "账号与记录已删除")
+            )
+        }
+    }
+
     /** 离线模式下点“重试”：重新校验会话并尝试同步推送令牌。 */
     fun retryOnline() {
         if (_state.value.busy) return

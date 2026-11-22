@@ -7,18 +7,22 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.zshu.deeplink.DeepLinkBus
 import com.example.zshu.ui.AuthViewModel
 import com.example.zshu.ui.LoginScreen
 import com.example.zshu.ui.MainScreen
+import com.example.zshu.ui.theme.ThemeStore
 import com.example.zshu.ui.theme.ZshuTheme
 
 class MainActivity : ComponentActivity() {
@@ -29,6 +33,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         DeepLinkBus.handle(intent?.data)
         setContent {
+            val dark = when (ThemeStore.mode) {
+                ThemeStore.LIGHT -> false
+                ThemeStore.DARK -> true
+                else -> isSystemInDarkTheme()
+            }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
             ZshuTheme {
                 AppRoot()
             }
@@ -54,9 +69,11 @@ class MainActivity : ComponentActivity() {
             }
             else -> MainScreen(
                 user = state.user!!,
+                deviceId = deviceId(),
                 offline = state.offline,
                 onRetry = { authViewModel.retryOnline() },
-                onLogout = { authViewModel.logout() }
+                onLogout = { authViewModel.logout() },
+                onAccountDeleted = { authViewModel.accountDeleted() }
             )
         }
     }

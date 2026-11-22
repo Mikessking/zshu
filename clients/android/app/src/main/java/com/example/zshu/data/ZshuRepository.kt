@@ -42,6 +42,61 @@ class ZshuRepository(context: Context = ZshuApp.instance) {
     suspend fun cast(mode: String, numbers: List<Int>, question: String): CastInfo =
         call { api.cast(CastRequest(mode = mode, numbers = numbers, question = question)) }.cast
 
+    suspend fun record(id: Int): CastRecord = call { api.record(id) }.record
+
+    /** 删除服务端记录，同时清掉本地缓存，离线时不会“复活”。 */
+    suspend fun deleteRecord(userId: Int, id: Int): Boolean {
+        val result = call { api.deleteRecord(id) }
+        withContext(Dispatchers.IO) { cache.remove(userId, id) }
+        return result.ok
+    }
+
+    /** 改密成功后服务端会作废旧会话，必须保存响应里的新 Token。 */
+    suspend fun changePassword(oldPassword: String, newPassword: String, deviceId: String): String {
+        val result = call {
+            api.changePassword(
+                PasswordChangeRequest(
+                    oldPassword = oldPassword,
+                    newPassword = newPassword,
+                    deviceId = deviceId
+                )
+            )
+        }
+        val access = result.accessToken
+        val refresh = result.refreshToken
+        if (!access.isNullOrBlank() && !refresh.isNullOrBlank()) {
+            TokenStore.save(access, refresh)
+        }
+        return result.message ?: "密码已更新"
+    }
+
+    /** 注销账号：成功后立即清理本地 Token、离线缓存与用户缓存。 */
+    suspend fun deleteAccount(userId: Int, password: String, confirm: String) {
+        call { api.deleteAccount(DeleteAccountRequest(password = password, confirm = confirm)) }
+        TokenStore.clear()
+        withContext(Dispatchers.IO) { cache.clear(userId) }
+        ProfileCache.clear(appContext)
+    }
+
+    suspend fun sessions(): List<SessionInfo> = call { api.sessions() }.sessions
+
+    suspend fun revokeSession(sessionId: Int): Int =
+        call { api.revokeSession(RevokeSessionRequest(sessionId = sessionId)) }.revoked
+
+    suspend fun revokeOtherSessions(): Int =
+        call { api.revokeSession(RevokeSessionRequest(all = true, keepCurrent = true)) }.revoked
+
+    suspend fun preferences(): PreferencesInfo = call { api.preferences() }.prefs
+
+    suspend fun savePreferences(prefs: PreferencesInfo): PreferencesInfo =
+        call { api.savePreferences(prefs) }.prefs
+
+    suspend fun recovery(username: String, contact: String, note: String): String =
+        call { api.recovery(RecoveryRequest(username = username, contact = contact, note = note)) }
+            .message ?: "找回申请已提交"
+
+    suspend fun appConfig(): AppInfo? = call { api.appConfig() }.app
+
     suspend fun loadCache(userId: Int): OfflineCache.Stored =
         withContext(Dispatchers.IO) { cache.load(userId) }
 

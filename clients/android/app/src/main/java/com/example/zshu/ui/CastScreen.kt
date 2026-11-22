@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.zshu.data.CastInfo
 import com.example.zshu.data.CastLine
+import com.example.zshu.data.LocalPrefs
 import com.example.zshu.data.ZshuRepository
 import kotlinx.coroutines.launch
 
@@ -48,7 +49,9 @@ private val castModes = listOf(
 fun CastScreen() {
     val repo = remember { ZshuRepository() }
     val scope = rememberCoroutineScope()
-    var mode by remember { mutableStateOf(castModes.first().key) }
+    var mode by remember {
+        mutableStateOf(LocalPrefs.defaultMode.takeIf { key -> castModes.any { it.key == key } } ?: castModes.first().key)
+    }
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
     var question by remember { mutableStateOf("") }

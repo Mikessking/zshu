@@ -137,3 +137,102 @@ data class ErrorEnvelope(
     @SerialName("min_app_version") val minAppVersion: String? = null,
     @SerialName("update_url") val updateUrl: String? = null
 )
+
+@Serializable
+data class RecordResponse(val ok: Boolean, val record: CastRecord)
+
+@Serializable
+data class DeleteRecordResponse(
+    val ok: Boolean,
+    val deleted: Int? = null,
+    val id: Int? = null
+)
+
+@Serializable
+data class MessageResponse(val ok: Boolean, val message: String? = null)
+
+@Serializable
+data class PasswordChangeRequest(
+    @SerialName("old_password") val oldPassword: String,
+    @SerialName("new_password") val newPassword: String,
+    @SerialName("device_id") val deviceId: String
+)
+
+@Serializable
+data class PasswordChangeResponse(
+    val ok: Boolean,
+    val message: String? = null,
+    val user: User? = null,
+    @SerialName("access_token") val accessToken: String? = null,
+    @SerialName("refresh_token") val refreshToken: String? = null
+)
+
+@Serializable
+data class DeleteAccountRequest(val password: String, val confirm: String)
+
+@Serializable
+data class SessionInfo(
+    val id: Int,
+    val client: String? = null,
+    @SerialName("device_id") val deviceId: String? = null,
+    @SerialName("created_at") val createdAt: Long? = null,
+    @SerialName("expires_at") val expiresAt: Long? = null,
+    val current: Boolean = false
+)
+
+@Serializable
+data class SessionsResponse(
+    val ok: Boolean,
+    val sessions: List<SessionInfo> = emptyList(),
+    val total: Int = 0
+)
+
+@Serializable
+data class RevokeSessionRequest(
+    @SerialName("session_id") val sessionId: Int? = null,
+    val all: Boolean? = null,
+    @SerialName("keep_current") val keepCurrent: Boolean? = null
+)
+
+@Serializable
+data class RevokeSessionResponse(
+    val ok: Boolean,
+    val revoked: Int = 0,
+    val message: String? = null
+)
+
+@Serializable
+data class PreferencesInfo(
+    val theme: String = "",
+    val language: String = "",
+    val notify: String = "",
+    @SerialName("default_mode") val defaultMode: String = ""
+)
+
+@Serializable
+data class PreferencesResponse(val ok: Boolean, val prefs: PreferencesInfo)
+
+@Serializable
+data class RecoveryRequest(
+    val username: String,
+    val contact: String,
+    val note: String = ""
+)
+
+@Serializable
+data class AppInfo(
+    @SerialName("api_version") val apiVersion: String? = null,
+    @SerialName("min_version") val minVersion: String? = null,
+    @SerialName("latest_version") val latestVersion: String? = null,
+    @SerialName("update_url") val updateUrl: String? = null,
+    @SerialName("privacy_url") val privacyUrl: String? = null,
+    @SerialName("terms_url") val termsUrl: String? = null,
+    @SerialName("support_url") val supportUrl: String? = null
+)
+
+@Serializable
+data class AppConfigResponse(
+    val ok: Boolean,
+    val app: AppInfo? = null,
+    @SerialName("server_time") val serverTime: String? = null
+)

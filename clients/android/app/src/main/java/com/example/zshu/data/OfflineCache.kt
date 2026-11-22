@@ -72,6 +72,17 @@ class OfflineCache private constructor(private val dir: File) {
         file(userId).delete()
     }
 
+    /** 删除单条记录并立即落盘；返回合并后的缓存。 */
+    fun remove(userId: Int, recordId: Int): Stored {
+        val current = load(userId)
+        val stored = current.copy(
+            savedAt = System.currentTimeMillis(),
+            records = current.records.filterNot { it.id == recordId }
+        )
+        writeAtomic(file(userId), json.encodeToString(Stored.serializer(), stored))
+        return stored
+    }
+
     private fun file(userId: Int) = File(dir, "records-$userId.json")
 
     private fun writeAtomic(target: File, text: String) {

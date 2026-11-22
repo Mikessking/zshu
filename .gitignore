@@ -30,6 +30,8 @@ clients/android/local.properties
 clients/android/build/
 clients/android/app/build/
 clients/android/.idea/
+clients/android/.kotlin/
+hs_err_pid*.log
 *.iml
 
 # iOS 生成物

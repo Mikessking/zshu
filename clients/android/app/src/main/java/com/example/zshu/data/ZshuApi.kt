@@ -1,9 +1,11 @@
 package com.example.zshu.data
 
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.HTTP
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface ZshuApi {
@@ -28,9 +30,39 @@ interface ZshuApi {
         @Query("limit") limit: Int
     ): SyncResponse
 
+    @GET("api/v1/modules/tianshu/casts/{id}")
+    suspend fun record(@Path("id") id: Int): RecordResponse
+
+    @DELETE("api/v1/modules/tianshu/casts/{id}")
+    suspend fun deleteRecord(@Path("id") id: Int): DeleteRecordResponse
+
     @POST("api/v1/me/push/register")
     suspend fun registerPush(@Body body: PushRegisterRequest): PushRegisterResponse
 
     @HTTP(method = "DELETE", path = "api/v1/me/push/register", hasBody = true)
     suspend fun unregisterPush(@Body body: PushUnregisterRequest): SimpleResponse
+
+    @POST("api/v1/auth/password")
+    suspend fun changePassword(@Body body: PasswordChangeRequest): PasswordChangeResponse
+
+    @POST("api/v1/me/delete")
+    suspend fun deleteAccount(@Body body: DeleteAccountRequest): MessageResponse
+
+    @GET("api/v1/me/sessions")
+    suspend fun sessions(): SessionsResponse
+
+    @POST("api/v1/me/sessions/revoke")
+    suspend fun revokeSession(@Body body: RevokeSessionRequest): RevokeSessionResponse
+
+    @GET("api/v1/me/preferences")
+    suspend fun preferences(): PreferencesResponse
+
+    @POST("api/v1/me/preferences")
+    suspend fun savePreferences(@Body body: PreferencesInfo): PreferencesResponse
+
+    @POST("api/v1/auth/recovery")
+    suspend fun recovery(@Body body: RecoveryRequest): MessageResponse
+
+    @GET("api/v1/app/config")
+    suspend fun appConfig(): AppConfigResponse
 }

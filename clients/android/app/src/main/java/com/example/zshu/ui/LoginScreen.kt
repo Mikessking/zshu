@@ -1,5 +1,6 @@
 package com.example.zshu.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +33,14 @@ fun LoginScreen(
 ) {
     var username by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var showRecovery by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler(enabled = showRecovery) { showRecovery = false }
+
+    if (showRecovery) {
+        RecoveryScreen(onBack = { showRecovery = false })
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -80,6 +90,9 @@ fun LoginScreen(
                 .height(48.dp)
         ) {
             Text(if (busy) "登录中…" else "登录")
+        }
+        TextButton(onClick = { showRecovery = true }) {
+            Text("忘记密码？")
         }
     }
 }

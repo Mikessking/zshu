@@ -161,4 +161,39 @@ cd clients/android
 - `SessionRefresherTest`：并发 401 只刷新一次、已刷新跳过、刷新令牌缺失、刷新令牌被拒、断网保留令牌；
 - `OfflineCacheTest`：删除墓碑、去重排序、200 条上限、7 天过期、按用户清理；
 - `UiErrorTest`：426/403/429/网络错误/登录失败/会话过期的提示映射；
-- `CastModelTest`：按服务端真实响应校验本卦/互卦/变卦/错卦/综卦、六爻与 `record_id` 解析。
+- `CastModelTest`：按服务端真实响应校验本卦/互卦/变卦/错卦/综卦、六爻与 `record_id` 解析；
+- `AccountModelsTest`：设备列表、偏好、单条记录与 App 配置解析；
+- `ValidationTest`：密码规则、爻名、`vals` 解析与相对链接拼接；
+- `ApiContractTest`：MockWebServer 校验记录详情/删除、设备、偏好与配置的路径、方法与请求体。
+
+Compose 仪器测试（需连接模拟器或真机）：
+
+```powershell
+.\gradlew.bat connectedDebugAndroidTest
+```
+
+- `LoginScreenTest`：登录页渲染，以及“忘记密码？”进入账号找回页。
+
+## 12. 账号与记录功能
+
+- 记录页点击任意一条进入详情：卦名、时间、问题、六爻（由 `vals` 还原）、动爻与 AI 解卦文本。
+- 详情页可删除单条记录，服务端删除成功后会同步清理本机离线缓存。
+- 我的页提供：修改密码、登录设备、偏好设置、关于、注销账号、退出登录。
+- 修改密码成功后服务端会作废旧会话，App 自动保存响应的新 Token，当前设备不掉线。
+- 登录设备页可单独下线某台设备或“退出其他设备”，当前设备始终保留。
+- 偏好设置支持主题（跟随系统/浅色/深色）、默认起卦方式与通知偏好；主题本地立即生效，服务端 `/me/preferences` 作为跨设备副本。
+- 登录页提供“忘记密码？”入口，提交找回申请；管理员核实后重置，不会自动改密。
+- 注销账号需输入当前密码与 `DELETE` 确认，成功后清空 Token、离线缓存和用户缓存并回到登录页。
+- 关于页展示客户端版本、服务端最新版本与隐私政策/条款/支持链接。
+
+## 13. 服务端依赖与遗留项
+
+以下能力客户端已预留入口或仅需配置，需要服务端或运营材料才能完整启用：
+
+| 项 | 依赖 | 接口 / 配置 |
+|---|---|---|
+| AI 解卦 | 服务端配置大模型 API Key | `GET /api/v1/modules/tianshu/ai/divination/quota`、`POST /api/v1/modules/tianshu/ai/divination`；未配置时返回 503 |
+| App Links 校验 | 公网 HTTPS + 签名指纹 | 服务端 `ZSHU_ANDROID_PACKAGE`、`ZSHU_ANDROID_SHA256`；`/.well-known/assetlinks.json` |
+| FCM 推送实测 | `google-services.json` + 服务端 FCM 服务账号 | 客户端 `clients/android/app/google-services.json`；服务端 `FCM_SERVICE_ACCOUNT` |
+| Release 打包 | 正式 keystore | `ZSHU_API_BASE_URL`、签名配置；当前仅 Debug 可用 |
+| 应用图标 | 设计稿 | 已加入占位自适应图标（`res/mipmap-anydpi-v26`），可替换为正式素材 |

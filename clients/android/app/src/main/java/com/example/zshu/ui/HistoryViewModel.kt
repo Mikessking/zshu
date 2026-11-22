@@ -25,10 +25,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     val state: StateFlow<HistoryState> = _state.asStateFlow()
     private var userId: Int? = null
 
+    /** 每次进入记录页都重新读缓存并增量同步，确保删除后的列表立即一致。 */
     fun start(userId: Int) {
-        if (this.userId == userId && (_state.value.loading || _state.value.records.isNotEmpty())) {
-            return
-        }
         this.userId = userId
         load(userId)
     }

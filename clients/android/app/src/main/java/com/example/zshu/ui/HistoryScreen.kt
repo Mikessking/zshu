@@ -1,5 +1,6 @@
 package com.example.zshu.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,7 +31,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun HistoryScreen(userId: Int) {
+fun HistoryScreen(userId: Int, onOpen: (Int) -> Unit) {
     val viewModel: HistoryViewModel = viewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -77,7 +78,7 @@ fun HistoryScreen(userId: Int) {
             }
             else -> LazyColumn(Modifier.weight(1f)) {
                 items(state.records, key = { it.id }) { record ->
-                    HistoryRow(record)
+                    HistoryRow(record, onClick = { onOpen(record.id) })
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                 }
             }
@@ -87,9 +88,14 @@ fun HistoryScreen(userId: Int) {
 }
 
 @Composable
-private fun HistoryRow(record: CastRecord) {
+private fun HistoryRow(record: CastRecord, onClick: () -> Unit) {
     val formatter = remember { SimpleDateFormat("MM-dd HH:mm", Locale.CHINA) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = record.hexagram,

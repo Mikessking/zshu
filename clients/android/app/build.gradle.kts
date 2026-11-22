@@ -22,6 +22,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "DEEP_LINK_SCHEME", "\"${cfg("ZSHU_DEEP_LINK_SCHEME", "zshu")}\"")
         buildConfigField("String", "LINK_HOST", "\"${cfg("ZSHU_LINK_HOST", "")}\"")
@@ -96,8 +97,14 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.09.03"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 // 没有 google-services.json 时仍然可以编译和登录，只是收不到 FCM 推送。
