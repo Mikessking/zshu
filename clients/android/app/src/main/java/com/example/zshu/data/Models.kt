@@ -96,6 +96,9 @@ data class PushRegisterRequest(
 )
 
 @Serializable
+data class PushUnregisterRequest(val token: String)
+
+@Serializable
 data class PushRegisterResponse(
     val ok: Boolean,
     @SerialName("provider_configured") val providerConfigured: Boolean? = null
@@ -105,5 +108,7 @@ data class PushRegisterResponse(
 data class ErrorEnvelope(
     val ok: Boolean? = null,
     val error: String? = null,
-    val code: String? = null
+    val code: String? = null,
+    @SerialName("min_app_version") val minAppVersion: String? = null,
+    @SerialName("update_url") val updateUrl: String? = null
 )

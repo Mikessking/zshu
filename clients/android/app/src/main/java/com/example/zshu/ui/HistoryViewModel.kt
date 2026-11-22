@@ -3,6 +3,7 @@ package com.example.zshu.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.zshu.data.ApiException
 import com.example.zshu.data.CastRecord
 import com.example.zshu.data.ZshuRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,7 +16,7 @@ data class HistoryState(
     val records: List<CastRecord> = emptyList(),
     val loading: Boolean = false,
     val offline: Boolean = false,
-    val error: String? = null
+    val error: UiError? = null
 )
 
 class HistoryViewModel(application: Application) : AndroidViewModel(application) {
@@ -44,11 +45,14 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                 val synced = repo.sync(userId)
                 _state.value = HistoryState(records = synced.records)
             } catch (error: Exception) {
+                val network = error is ApiException &&
+                    (error.status == 0 || error.code == "network_error")
+                val uiError = UiError.from(error)
                 _state.update {
                     it.copy(
                         loading = false,
-                        offline = true,
-                        error = if (it.records.isEmpty()) error.message else null
+                        offline = network,
+                        error = if (network && it.records.isNotEmpty()) null else uiError
                     )
                 }
             }

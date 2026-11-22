@@ -3,10 +3,13 @@ package com.example.zshu.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.zshu.data.ApiException
+import com.example.zshu.data.ProfileCache
 import com.example.zshu.data.SessionEvents
 import com.example.zshu.data.SessionExpiredException
 import com.example.zshu.data.User
 import com.example.zshu.data.ZshuRepository
+import com.example.zshu.push.PushHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +21,8 @@ data class AuthState(
     val restoring: Boolean = true,
     val user: User? = null,
     val busy: Boolean = false,
-    val error: String? = null
+    val offline: Boolean = false,
+    val error: UiError? = null
 )
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
@@ -29,20 +33,16 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             SessionEvents.expired.collect {
+                ProfileCache.clear(getApplication<Application>())
                 _state.value = AuthState(
                     restoring = false,
-                    error = "登录已过期，请重新登录"
+                    error = UiError("登录已过期", "请重新登录")
                 )
             }
         }
         viewModelScope.launch {
-            _state.value = try {
-                AuthState(restoring = false, user = repo.restore())
-            } catch (error: SessionExpiredException) {
-                AuthState(restoring = false, error = error.message)
-            } catch (error: Exception) {
-                AuthState(restoring = false, error = error.message)
-            }
+            _state.value = restoreState()
+            syncPushIfOnline(_state.value)
         }
     }
 
@@ -52,19 +52,77 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val user = repo.login(username, password, deviceId)
+                ProfileCache.save(getApplication<Application>(), user)
                 _state.value = AuthState(restoring = false, user = user)
+                syncPushIfOnline(_state.value)
             } catch (error: Exception) {
                 _state.update {
-                    it.copy(busy = false, error = error.message ?: "登录失败")
+                    it.copy(busy = false, error = UiError.login(error))
                 }
             }
         }
     }
 
     fun logout() {
+        val userId = _state.value.user?.id
         viewModelScope.launch {
+            // 先解绑推送，再清 Token；失败不阻塞退出。
+            runCatching {
+                PushHelper.unregisterStoredToken(getApplication<Application>())
+            }
             repo.logout()
+            if (userId != null) {
+                runCatching { repo.clearCache(userId) }
+            }
+            ProfileCache.clear(getApplication<Application>())
             _state.value = AuthState(restoring = false)
+        }
+    }
+
+    /** 离线模式下点“重试”：重新校验会话并尝试同步推送令牌。 */
+    fun retryOnline() {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            val next = restoreState()
+            _state.value = next
+            syncPushIfOnline(next)
+        }
+    }
+
+    private suspend fun restoreState(): AuthState {
+        val application = getApplication<Application>()
+        val cached = ProfileCache.load(application)
+        return try {
+            val user = repo.restore()
+            if (user == null) {
+                ProfileCache.clear(application)
+                AuthState(restoring = false)
+            } else {
+                ProfileCache.save(application, user)
+                AuthState(restoring = false, user = user)
+            }
+        } catch (error: SessionExpiredException) {
+            ProfileCache.clear(application)
+            AuthState(restoring = false, error = UiError.from(error))
+        } catch (error: ApiException) {
+            if ((error.status == 0 || error.code == "network_error") && cached != null) {
+                AuthState(restoring = false, user = cached, offline = true)
+            } else {
+                ProfileCache.clear(application)
+                AuthState(restoring = false, error = UiError.from(error))
+            }
+        } catch (error: Exception) {
+            ProfileCache.clear(application)
+            AuthState(restoring = false, error = UiError.from(error))
+        }
+    }
+
+    private suspend fun syncPushIfOnline(state: AuthState) {
+        if (state.user != null && !state.offline) {
+            runCatching {
+                PushHelper.syncStoredToken(getApplication<Application>())
+            }
         }
     }
 }

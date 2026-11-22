@@ -82,14 +82,7 @@ fun HistoryScreen(userId: Int) {
                 }
             }
         }
-        state.error?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(16.dp)
-            )
-        }
+        ErrorNotice(state.error, onRetry = { viewModel.refresh() })
     }
 }
 

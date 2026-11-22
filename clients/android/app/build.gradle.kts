@@ -23,7 +23,6 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        buildConfigField("String", "API_BASE_URL", "\"${cfg("ZSHU_API_BASE_URL", "https://example.com")}\"")
         buildConfigField("String", "DEEP_LINK_SCHEME", "\"${cfg("ZSHU_DEEP_LINK_SCHEME", "zshu")}\"")
         buildConfigField("String", "LINK_HOST", "\"${cfg("ZSHU_LINK_HOST", "")}\"")
         buildConfigField("long", "CACHE_TTL_SECONDS", "${cacheTtlSeconds}L")
@@ -49,7 +48,20 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 本地调试默认走 adb reverse；模拟器可改为 http://10.0.2.2:8787
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${cfg("ZSHU_DEBUG_API_BASE_URL", "http://127.0.0.1:8787")}\""
+            )
+        }
         release {
+            buildConfigField(
+                "String",
+                "API_BASE_URL",
+                "\"${cfg("ZSHU_API_BASE_URL", "https://example.com")}\""
+            )
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -81,6 +93,9 @@ dependencies {
 
     implementation(platform("com.google.firebase:firebase-bom:33.4.0"))
     implementation("com.google.firebase:firebase-messaging")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

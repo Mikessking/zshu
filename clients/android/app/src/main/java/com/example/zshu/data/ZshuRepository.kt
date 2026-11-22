@@ -11,7 +11,9 @@ import java.io.IOException
 class ApiException(
     val status: Int,
     val code: String?,
-    message: String
+    message: String,
+    val minVersion: String? = null,
+    val updateUrl: String? = null
 ) : Exception(message)
 
 class ZshuRepository(context: Context = ZshuApp.instance) {
@@ -68,6 +70,14 @@ class ZshuRepository(context: Context = ZshuApp.instance) {
         }
     }
 
+    suspend fun unregisterPush(token: String) {
+        call { api.unregisterPush(PushUnregisterRequest(token)) }
+    }
+
+    suspend fun clearCache(userId: Int) {
+        withContext(Dispatchers.IO) { cache.clear(userId) }
+    }
+
     private suspend fun <T> call(
         allowRefresh: Boolean = true,
         block: suspend () -> T
@@ -77,7 +87,7 @@ class ZshuRepository(context: Context = ZshuApp.instance) {
             block()
         } catch (error: HttpException) {
             if (allowRefresh && error.code() == 401 && !usedAccessToken.isNullOrBlank()) {
-                when (SessionRefresher.refreshAfter(usedAccessToken)) {
+                when (SessionRefreshers.default.refreshAfter(usedAccessToken)) {
                     RefreshOutcome.REFRESHED -> return retryAfterRefresh(block)
                     RefreshOutcome.EXPIRED -> throw SessionExpiredException()
                     RefreshOutcome.RETRY -> throw ApiException(
@@ -98,7 +108,7 @@ class ZshuRepository(context: Context = ZshuApp.instance) {
             block()
         } catch (error: HttpException) {
             if (error.code() == 401) {
-                SessionRefresher.expireNow()
+                SessionRefreshers.default.expireNow()
                 throw SessionExpiredException()
             }
             throw mapHttpError(error)
@@ -116,7 +126,9 @@ class ZshuRepository(context: Context = ZshuApp.instance) {
         return ApiException(
             error.code(),
             envelope?.code,
-            envelope?.error ?: "请求失败（${error.code()}）"
+            envelope?.error ?: "请求失败（${error.code()}）",
+            envelope?.minAppVersion,
+            envelope?.updateUrl
         )
     }
 }

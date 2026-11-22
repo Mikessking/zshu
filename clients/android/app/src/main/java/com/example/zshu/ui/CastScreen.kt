@@ -36,7 +36,7 @@ fun CastScreen() {
     var second by remember { mutableStateOf("") }
     var question by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<CastInfo?>(null) }
-    var error by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<UiError?>(null) }
     var busy by remember { mutableStateOf(false) }
 
     Column(
@@ -77,16 +77,16 @@ fun CastScreen() {
                 val a = first.toIntOrNull()
                 val b = second.toIntOrNull()
                 if (a == null || b == null) {
-                    error = "请填写两个数字"
+                    error = UiError("输入有误", "请填写两个数字")
                     return@Button
                 }
                 busy = true
-                error = ""
+                error = null
                 scope.launch {
                     try {
                         result = repo.cast(listOf(a, b), question)
                     } catch (e: Exception) {
-                        error = e.message ?: "起卦失败"
+                        error = UiError.from(e)
                     } finally {
                         busy = false
                     }
@@ -97,9 +97,9 @@ fun CastScreen() {
         ) {
             Text(if (busy) "起卦中…" else "起卦")
         }
-        if (error.isNotBlank()) {
+        if (error != null) {
             Spacer(Modifier.height(12.dp))
-            Text(error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+            ErrorNotice(error)
         }
         result?.let { info ->
             Spacer(Modifier.height(20.dp))

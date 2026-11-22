@@ -6,27 +6,16 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.zshu.MainActivity
-import com.example.zshu.data.ZshuRepository
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 class ZshuMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        val deviceId = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ANDROID_ID
-        ) ?: ""
-        CoroutineScope(Dispatchers.IO).launch {
-            runCatching { ZshuRepository(this@ZshuMessagingService).registerPush(token, deviceId) }
-        }
+        PushHelper.onNewToken(this, token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {

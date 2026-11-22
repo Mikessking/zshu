@@ -5,8 +5,11 @@ import com.example.zshu.config.AppConfig
 import kotlinx.serialization.Serializable
 import java.io.File
 
+private fun defaultCacheDir(context: Context): File =
+    File(context.applicationContext.filesDir, "offline")
+
 /** 按用户分文件保存，7 天过期、最多 200 条、总量不超过 20MB。 */
-class OfflineCache(context: Context) {
+class OfflineCache private constructor(private val dir: File) {
     @Serializable
     data class Stored(
         val savedAt: Long = 0,
@@ -14,7 +17,12 @@ class OfflineCache(context: Context) {
         val records: List<CastRecord> = emptyList()
     )
 
-    private val dir = File(context.applicationContext.filesDir, "offline").apply { mkdirs() }
+    constructor(context: Context) : this(defaultCacheDir(context))
+
+    init {
+        dir.mkdirs()
+    }
+
     private val json = ApiClient.json
 
     fun load(userId: Int): Stored {
@@ -71,5 +79,10 @@ class OfflineCache(context: Context) {
         temp.writeText(text)
         if (target.exists()) target.delete()
         temp.renameTo(target)
+    }
+
+    companion object {
+        /** 测试用：允许指定缓存目录，避免依赖 Android Context。 */
+        fun forDirectory(directory: File): OfflineCache = OfflineCache(directory)
     }
 }

@@ -2,6 +2,7 @@ package com.example.zshu.data
 
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.POST
 import retrofit2.http.Query
 
@@ -29,4 +30,7 @@ interface ZshuApi {
 
     @POST("api/v1/me/push/register")
     suspend fun registerPush(@Body body: PushRegisterRequest): PushRegisterResponse
+
+    @HTTP(method = "DELETE", path = "api/v1/me/push/register", hasBody = true)
+    suspend fun unregisterPush(@Body body: PushUnregisterRequest): SimpleResponse
 }

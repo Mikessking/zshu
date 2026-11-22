@@ -1,20 +1,16 @@
 package com.example.zshu
 
-import android.Manifest
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,15 +38,6 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun AppRoot() {
         val state by authViewModel.state.collectAsStateWithLifecycle()
-        val notificationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) {}
-
-        LaunchedEffect(Unit) {
-            if (Build.VERSION.SDK_INT >= 33) {
-                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
 
         when {
             state.restoring -> Box(
@@ -67,6 +54,8 @@ class MainActivity : ComponentActivity() {
             }
             else -> MainScreen(
                 user = state.user!!,
+                offline = state.offline,
+                onRetry = { authViewModel.retryOnline() },
                 onLogout = { authViewModel.logout() }
             )
         }

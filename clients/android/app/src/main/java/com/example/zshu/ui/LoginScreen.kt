@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun LoginScreen(
     busy: Boolean,
-    error: String?,
+    error: UiError?,
     onLogin: (String, String) -> Unit
 ) {
     var username by rememberSaveable { mutableStateOf("") }
@@ -67,13 +67,9 @@ fun LoginScreen(
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth()
         )
-        if (!error.isNullOrBlank()) {
+        if (error != null) {
             Spacer(Modifier.height(10.dp))
-            Text(
-                text = error,
-                color = MaterialTheme.colorScheme.error,
-                fontSize = 13.sp
-            )
+            ErrorNotice(error)
         }
         Spacer(Modifier.height(22.dp))
         Button(
