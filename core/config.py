@@ -40,6 +40,9 @@ TIANSHU_DB_PATH = Path(
     os.environ.get("MEIHUA_RECORD_DB", TIANSHU_DIR / "data" / "tianshu.db")
 )
 
+# 内部 AI 模块数据库（仅服务端 AI 模块读写，不对客户端开放）。
+AI_DB_PATH = Path(os.environ.get("MEIHUA_AI_DB", DATA_DIR / "ai.db"))
+
 # 公网/网关子系统数据库。
 NETWORK_DIR = BASE_DIR / "core" / "network"
 NETWORK_DB_PATH = Path(

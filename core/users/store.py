@@ -348,8 +348,10 @@ def delete_user(user_id: int) -> dict:
 
     sessions.delete_for_user(int(user_id))
     from core.notify import push
+    from core.ai import store as ai_store
 
     push.purge_user_data(int(user_id))
+    ai_store.delete_user_data(int(user_id))
     with connect() as conn:
         conn.execute("DELETE FROM user_prefs WHERE user_id = ?", (int(user_id),))
         conn.execute("DELETE FROM users WHERE id = ?", (int(user_id),))

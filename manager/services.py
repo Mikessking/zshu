@@ -653,7 +653,7 @@ def db_counts():
         try:
             from core.admin import query as admin_query
 
-            return admin_query.count("tianshu", "ai_usage")
+            return admin_query.count("core", "ai_usage")
         except Exception:
             return 0
 

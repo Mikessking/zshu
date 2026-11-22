@@ -4,20 +4,20 @@
 由核心按模块清单把以下路径交给本模块处理，模块只使用自己的数据库：
 - GET/POST /api/casts                问卦记录（兼容旧地址）
 - POST     /api/v1/modules/tianshu/cast  服务端起卦（App 与新接口）
-- POST     /api/ai/divination        AI 解卦
-- GET      /api/ai/divination/quota  AI 额度
+- POST     /api/v1/modules/tianshu/ai/divination   AI 解卦（网关，内部调用 core.ai）
+- GET      /api/v1/modules/tianshu/ai/divination/quota  AI 额度
+- GET      /api/v1/modules/tianshu/ai/prompt-template   提示词（只读）
 - GET      /api/admin/records        管理端查看某用户记录（核心已校验管理员）
-- GET      /api/prompt-template      当前问卦提示词
 - /api/v1/modules/tianshu/*          模块标准 API
+
+旧 AI 地址 /api/ai/* 与 /api/prompt-template 已下线，统一走模块 AI 网关。
 """
 
 import json
 
-from core.logging import store as platform_log
+from core.ai import service as ai_service
 from core.errors import ApiError
-from core.sdk import get_user_ai_limit
-from core.settings import store as settings
-from modules.tianshu import ai, cast as cast_service, engine, store
+from modules.tianshu import cast as cast_service, engine, store
 from modules.tianshu.store import RECORD_LIMIT_PER_USER
 
 PREFIX = "/api/v1/modules/tianshu"
@@ -37,7 +37,7 @@ def _user(handler):
 
 
 def _quota_payload(user):
-    return ai.quota(user)
+    return ai_service.quota(user)
 
 
 def _casts(handler, user, query):
@@ -124,40 +124,28 @@ def _cast(handler, user):
 
 
 def _divination(handler, user):
-    config = settings.load_llm_config()
-    if not config.get("api_key"):
-        raise ApiError("管理员尚未配置大模型 API Key，暂无法解卦", 503)
-
+    """AI 解卦网关：AI 提交全部交给内部 core.ai 模块，模块只负责业务存档。"""
     data = handler.read_json_body()
     try:
         values = engine.build_values(data)
     except engine.EngineError as exc:
         raise ApiError(str(exc))
-    prompt = engine.render_prompt(settings.load_prompt_template(), values)
-    usage_id, remaining = ai.acquire_slot(user, handler.client_ip())
-    daily_limit = get_user_ai_limit(user["id"])
 
-    try:
-        try:
-            content, latency = ai.call(config, prompt)
-        except ValueError as exc:
-            store.finish_ai_usage(usage_id, False)
-            platform_log.write(
-                "WARN",
-                "AI解卦",
-                "解卦调用失败",
-                user["username"] + " · " + values["ben_name"] + " · " + str(exc)[:300],
-            )
-            raise ApiError(str(exc), 502)
-        store.finish_ai_usage(usage_id, True)
-    finally:
-        ai.release_slot(user["id"])
+    result = ai_service.submit(
+        "divination",
+        user,
+        handler.client_ip(),
+        values,
+        meta={"summary": values["ben_name"], "log_tag": "AI解卦"},
+    )
+    content = result["content"]
+    model = result["model"]
 
     record_id = 0
     try:
         raw_id = data.get("cast_id")
         if isinstance(raw_id, int) and not isinstance(raw_id, bool):
-            if store.update_record_analysis(user["id"], raw_id, content, config["model"]):
+            if store.update_record_analysis(user["id"], raw_id, content, model):
                 record_id = raw_id
     except Exception:
         record_id = 0
@@ -177,25 +165,17 @@ def _divination(handler, user):
                 detail,
                 vals=store.save_vals(data.get("vals")),
                 analysis=content,
-                ai_model=config["model"],
+                ai_model=model,
             )
         except Exception:
             record_id = 0
 
-    left = max(0, remaining - 1)
-    platform_log.write(
-        "INFO",
-        "AI解卦",
-        "解卦完成",
-        user["username"] + " · " + values["ben_name"] + " · "
-        + str(latency) + " ms · 今日剩余 " + str(left) + " 次",
-    )
     handler.send_json({
         "ok": True,
         "content": content,
-        "latency_ms": latency,
-        "remaining": left,
-        "daily_limit": daily_limit,
+        "latency_ms": result["latency_ms"],
+        "remaining": result["remaining"],
+        "daily_limit": result["daily_limit"],
         "record_id": record_id,
     })
 
@@ -206,7 +186,7 @@ def status() -> dict:
         "ok": True,
         "module": "tianshu",
         "records": store.count_records(),
-        "ai_calls_today": store.count_ai_usage_all(ai.today()),
+        "ai_calls_today": ai_service.today_calls(),
     }
 
 
@@ -266,7 +246,7 @@ def handle(handler, method: str, path: str, query, admin_user=None) -> bool:
         }, 410)
         return True
 
-    if method == "GET" and sub in ("/ai/divination/quota", "/api/ai/divination/quota"):
+    if method == "GET" and sub == "/ai/divination/quota":
         user = _user(handler)
         if user:
             payload = {"ok": True}
@@ -274,16 +254,31 @@ def handle(handler, method: str, path: str, query, admin_user=None) -> bool:
             handler.send_json(payload)
         return True
 
-    if method == "POST" and sub in ("/ai/divination", "/api/ai/divination"):
+    if method == "POST" and sub == "/ai/divination":
         user = _user(handler)
         if user:
             _divination(handler, user)
         return True
 
-    if method == "GET" and sub in ("/prompt-template", "/api/prompt-template"):
+    if method == "GET" and sub == "/ai/prompt-template":
         user = _user(handler)
         if user:
-            handler.send_json({"ok": True, "template": settings.load_prompt_template()})
+            handler.send_json({"ok": True, "template": ai_service.prompt_template()})
+        return True
+
+    if sub in (
+        "/api/ai/divination",
+        "/api/ai/divination/quota",
+        "/api/prompt-template",
+        "/prompt-template",
+    ):
+        # 旧 AI 接口全部下线，统一走模块 AI 网关；AI 内部模块不直接对外。
+        handler.send_json({
+            "ok": False,
+            "error": "旧 AI 接口已下线，请使用 /api/v1/modules/tianshu/ai/divination",
+            "code": "legacy_ai_removed",
+            "replacement": "/api/v1/modules/tianshu/ai/divination",
+        }, 410)
         return True
 
     if method == "GET" and normalized == "/api/admin/records":

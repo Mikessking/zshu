@@ -689,6 +689,13 @@ Content-Type: application/json
 - 同一用户串行调用，带最小间隔限制。
 - AI Key 未配置时返回 503。
 
+### 6.3 AI 模块边界
+
+- 所有 AI 提交统一进入服务端内部 AI 模块（`core.ai`），由它完成配置校验、提示词渲染、额度、并发控制、大模型调用与用量记录。
+- 该模块不注册任何 HTTP 路由、静态页面或模块清单条目，客户端无法直接访问；上面的路径属于天枢模块的 AI 网关。
+- 提示词模板只读接口：`GET /api/v1/modules/tianshu/ai/prompt-template`。
+- 旧接口 `/api/ai/divination`、`/api/ai/divination/quota`、`/api/prompt-template` 已下线，统一返回 410 `legacy_ai_removed`。
+
 ## 7. 偏好设置
 
 ```

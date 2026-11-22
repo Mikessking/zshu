@@ -878,7 +878,7 @@ function buildPrompt(cast, question, template) {
 
 async function getPromptTemplate() {
   try {
-    const res = await fetch(API_BASE + '/prompt-template', { cache: 'no-store' });
+    const res = await fetch('/api/v1/modules/tianshu/ai/prompt-template', { cache: 'no-store' });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.ok && typeof data.template === 'string' && data.template.trim()) {
       promptTemplateCache = data.template;
@@ -969,7 +969,7 @@ async function refreshAiQuota() {
     return;
   }
   try {
-    const res = await fetch(API_BASE + '/ai/divination/quota', { cache: 'no-store' });
+    const res = await fetch('/api/v1/modules/tianshu/ai/divination/quota', { cache: 'no-store' });
     if (res.status === 401) {
       note.textContent = '登录后可使用 AI 解卦';
       return;
@@ -1191,7 +1191,7 @@ async function requestDivination() {
   try {
     const castId = recordPromise ? await recordPromise : null;
     if (lastCast !== castRef) return;
-    const res = await fetch(API_BASE + '/ai/divination', {
+    const res = await fetch('/api/v1/modules/tianshu/ai/divination', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

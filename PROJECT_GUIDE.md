@@ -73,7 +73,8 @@ D:\zshu\
     modules/registry.py     模块清单扫描、静态路径、旧 API 归属、data_registry
     settings/               平台键值、大模型配置、问卦提示词
     logging/                journal.db 日志读写
-    sdk/llm.py              模块可用的大模型调用
+    sdk/llm.py              大模型 HTTP 传输（仅内部 AI 模块调用）
+    ai/                     内部 AI 模块：统一提交、额度、提示词、用量（无任何对外路由）
     portal/                 登录界面（独立 login.html）、合规页面与登录/注册 API
       legal/                隐私政策、服务条款、帮助与支持（可独立部署）
     personal/               个人中心页面与账号 API
@@ -85,7 +86,7 @@ D:\zshu\
     deploy/deploy.py        一键部署
   modules/
     tianshu/                天枢模块（可卸载）
-      module.json backend.py engine.py cast.py ai.py store.py
+      module.json backend.py engine.py cast.py store.py
       frontend/index.html history.html
       data/tianshu.db
     _template/              新模块模板（复制后修改 module.json）
@@ -105,7 +106,7 @@ D:\zshu\
   clients/ios/              原生 SwiftUI iOS 客户端工程（保留，暂缓开发）
     scripts/configure.py    一键写入域名、Bundle ID、Team ID 与深链 scheme
     scripts/build_simulator.py 云端 Mac 模拟器编译与 dry-run
-  data/                     users.db / admins.db / logs.db / journal.db
+  data/                     users.db / admins.db / logs.db / journal.db / ai.db
   tools/check_project_index.py 索引与结构校验脚本
   tools/push_relay.py       推送 relay：APNs + FCM，HMAC 校验后转发
   tools/push_relay_requirements.txt relay 可选依赖
@@ -156,6 +157,9 @@ D:\zshu\
 | `POST /api/v1/modules/tianshu/cast` | 服务端起卦：`random` / `coin` / `number`，可选 `save=true` 写入记录 | 登录用户 |
 | `GET /api/v1/modules/tianshu/casts` | 问卦记录分页：`limit` / `offset` / `has_more` | 登录用户 |
 | `GET/DELETE /api/v1/modules/tianshu/casts/<id>` | 单条记录详情与删除 | 登录用户 |
+| `GET /api/v1/modules/tianshu/ai/divination/quota` | AI 额度；由天枢网关转发到内部 AI 模块 | 登录用户 |
+| `POST /api/v1/modules/tianshu/ai/divination` | AI 解卦统一入口；内部 AI 模块完成调用后返回 | 登录用户 |
+| `GET /api/v1/modules/tianshu/ai/prompt-template` | 只读提示词模板 | 登录用户 |
 | `GET /api/v1/app/config` | App 配置、最低版本、隐私/条款/支持地址 | 公开 |
 | `POST /api/v1/auth/password` | App 改密；返回新的 access/refresh Token | 登录用户 |
 | `GET /api/v1/me/sessions` | 当前账号有效登录设备（标记 current） | 登录用户 |
@@ -166,7 +170,7 @@ D:\zshu\
 | `/index.html` | 302 到 `/login` | — |
 | `/admin.html` | 302 到 `/admin` | — |
 | `/api/v1/...` | 平台与模块标准 API | 见下 |
-| `/api/...` | 旧地址兼容（模块清单 legacy_api + 核心后端） | 原规则不变 |
+| `/api/...` | 旧地址兼容；AI 旧地址已下线（410 `legacy_ai_removed`） | 原规则不变 |
 
 认证相关：
 
@@ -245,7 +249,8 @@ D:\zshu\
 | data_registry | data/users.db | core/modules |
 | 平台设置、访问统计 | data/logs.db | core/settings、core/admin |
 | 平台日志 | data/journal.db | core/logging |
-| 天枢问卦与 AI 调用 | modules/tianshu/data/tianshu.db | 仅 modules/tianshu（管理端只读查询走注册视图） |
+| 天枢问卦 | modules/tianshu/data/tianshu.db | 仅 modules/tianshu（管理端只读查询走注册视图） |
+| AI 调用与额度 | data/ai.db | 仅 core.ai（无对外路由；天枢网关只转发结果） |
 | 公网、ESA、审计 | core/network/data/network.db | core/network |
 | 证书文件 | runtime/tls | core/network/providers/tls |
 | 证书解析缓存 | runtime/cert_sources | core/network/providers/tls |
@@ -346,7 +351,7 @@ AccessKey 永不出现在网页响应或日志中。
 | 管理端 | `/admin` | core/admin/* | `/api/admin/*`、`/api/v1/admin/query` | data/* | 管理端 | 否 |
 | 公网/网关 | `/admin/network/*` | core/network/* | `/api/admin/network*` | network.db | 7 个只读视图 | 否 |
 | 本机管理器 | — | manager/*、manager_gui.py | 本地直调 core | network.db、data/admins.db | 8 个页签 | 否 |
-| 天枢 | `/m/tianshu/` | modules/tianshu/* | `/api/casts`（GET 读取，POST 已下线）、`/api/ai/*`、`/api/prompt-template`、`/api/v1/modules/tianshu/cast`、`/api/admin/records`、`/api/v1/modules/tianshu/*` | tianshu.db | 5 个天枢视图 | 是 |
+| 天枢 | `/m/tianshu/` | modules/tianshu/* | `/api/casts`（GET 读取，POST 已下线）、`/api/ai/*` 与 `/api/prompt-template`（已下线 410）、`/api/v1/modules/tianshu/cast`、`/api/admin/records`、`/api/v1/modules/tianshu/*`（含 AI 网关） | tianshu.db | 5 个天枢视图 | 是 |
 | 新模块模板 | — | modules/_template/* | — | 模块自建 | 模块清单 | 是（模板保留） |
 
 ## 11. 新增/删除/重命名模块与目录
@@ -466,7 +471,8 @@ AccessKey 永不出现在网页响应或日志中。
     {"id": "manager.module_registry", "name": "模块管理清单", "type": "client", "route": "", "path": "manager/modules/module_registry.py", "api_prefix": "", "data_path": "data/users.db", "admin_views": [], "removable": false, "status": "active", "description": "管理器模块与业务模块清单聚合"},
     {"id": "core.auth.admin_sessions", "name": "超管会话", "type": "core", "route": "", "path": "core/auth/admin_sessions.py", "api_prefix": "", "data_path": "data/admins.db", "admin_views": [], "removable": false, "status": "active", "description": "超管会话与一次性票据，独立于用户库"},
     {"id": "data.admins", "name": "超管会话库", "type": "data", "route": "", "path": "data/admins.db", "api_prefix": "", "data_path": "", "admin_views": [], "removable": false, "status": "active", "description": "超管会话与一次性票据"},
-    {"id": "modules.tianshu", "name": "天枢", "type": "module", "route": "/m/tianshu/", "path": "modules/tianshu", "api_prefix": "/api/v1/modules/tianshu", "data_path": "modules/tianshu/data/tianshu.db", "admin_views": ["tianshu-overview", "tianshu-logs", "tianshu-llm", "tianshu-network", "tianshu-users"], "removable": true, "status": "active", "description": "起卦、服务端起卦 /cast、AI 解卦与问卦历史"},
+    {"id": "core.ai", "name": "内部 AI 模块", "type": "core", "route": "", "path": "core/ai", "api_prefix": "", "data_path": "data/ai.db", "admin_views": [], "removable": false, "status": "active", "description": "统一 AI 提交、额度、提示词与用量；无任何对外路由，仅业务模块内部调用"},
+    {"id": "modules.tianshu", "name": "天枢", "type": "module", "route": "/m/tianshu/", "path": "modules/tianshu", "api_prefix": "/api/v1/modules/tianshu", "data_path": "modules/tianshu/data/tianshu.db", "admin_views": ["tianshu-overview", "tianshu-logs", "tianshu-llm", "tianshu-network", "tianshu-users"], "removable": true, "status": "active", "description": "起卦、/cast、问卦历史；AI 解卦委托内部 core.ai 模块"},
     {"id": "modules.template", "name": "模块模板", "type": "module", "route": "", "path": "modules/_template", "api_prefix": "/api/v1/modules/demo", "data_path": "modules/_template/data", "admin_views": ["demo-overview"], "removable": true, "status": "reserved", "description": "新模块模板，不参与运行时扫描"},
     {"id": "docs.app_api", "name": "App API 契约", "type": "docs", "route": "", "path": "docs/app-api.md", "api_prefix": "", "data_path": "", "admin_views": [], "removable": false, "status": "active", "description": "iOS/Android 客户端认证、起卦、记录、推送、深链与错误码契约"},
     {"id": "clients.android", "name": "Android 客户端", "type": "client", "route": "", "path": "clients/android", "api_prefix": "", "data_path": "", "admin_views": [], "removable": false, "status": "active", "description": "Kotlin + Compose：登录、起卦、离线缓存、FCM 与深链"},

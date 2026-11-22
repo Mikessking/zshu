@@ -35,6 +35,7 @@ os.environ.update({
     "MEIHUA_LOG_DB": str(TMP / "data" / "journal.db"),
     "MEIHUA_USER_DB": str(TMP / "data" / "users.db"),
     "MEIHUA_RECORD_DB": str(TMP / "tianshu.db"),
+    "MEIHUA_AI_DB": str(TMP / "data" / "ai.db"),
     "MEIHUA_NETWORK_DB": str(TMP / "network.db"),
     "MEIHUA_RUNTIME": str(TMP / "runtime"),
     "MEIHUA_PORT": str(PORT),
@@ -674,9 +675,52 @@ def main() -> int:
     check("/cast 与 H5 记录同源", saved_payload.get("total") == 2)
     check("/cast save 保留原始空问题", saved_record.get("question") == "", str(saved_record))
 
-    status, raw, _ = http("GET", "/api/ai/divination/quota", cookie=user_cookie)
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianshu/ai/divination/quota", cookie=user_cookie
+    )
     check("AI 额度接口", status == 200 and "daily_limit" in json_of((status, raw, {})),
           str(status) + " " + raw[:120].decode("utf-8", "replace"))
+
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianshu/ai/prompt-template", cookie=user_cookie
+    )
+    check(
+        "AI 提示词只读网关",
+        status == 200 and isinstance(json_of((status, raw, {})).get("template"), str),
+        str(status),
+    )
+
+    for legacy_path, legacy_method in (
+        ("/api/ai/divination/quota", "GET"),
+        ("/api/ai/divination", "POST"),
+        ("/api/prompt-template", "GET"),
+    ):
+        status, raw, _ = http(legacy_method, legacy_path, cookie=user_cookie)
+        payload = json_of((status, raw, {}))
+        check(
+            "旧 AI 接口已下线 · " + legacy_path,
+            status == 410 and payload.get("code") == "legacy_ai_removed",
+            str(status),
+        )
+
+    status, raw, _ = http("GET", "/api/v1/ai/divination/quota", cookie=user_cookie)
+    check("内部 AI 模块无对外路由", status == 404, str(status))
+
+    status, raw, _ = http("GET", "/core/ai/service.py")
+    check("AI 模块文件不可直接访问", status == 404, str(status))
+
+    from core.ai import prompt as ai_prompt
+
+    check(
+        "AI 提示词渲染",
+        ai_prompt.render(
+            "卦 {ben_name} · 动 {moving}", {"ben_name": "雷火丰", "moving": "九三"}
+        ) == "卦 雷火丰 · 动 九三",
+    )
+    check(
+        "AI 提示词未知占位保留",
+        ai_prompt.render("{ben_name} {unknown}", {"ben_name": "乾"}) == "乾 {unknown}",
+    )
 
     status, raw, _ = http("GET", "/api/v1/me/preferences", cookie=user_cookie)
     check("个人偏好读取", status == 200 and "prefs" in json_of((status, raw, {})))
@@ -873,14 +917,16 @@ def main() -> int:
     )
     check("注销后无法登录", status == 401, str(status))
     check("注销后用户已删除", users.get_user_by_username("pwapp01") is None)
+    from core.ai import store as ai_store
     from modules.tianshu import store as tianshu_store
 
-    with tianshu_store.connect() as conn:
+    ai_store.ensure_db()
+    with ai_store.connect() as conn:
         ai_rows = conn.execute(
             "SELECT COUNT(*) FROM ai_usage WHERE user_id = ?", (pw_user_id,)
         ).fetchone()[0]
     check(
-        "注销清理模块数据",
+        "注销清理模块与 AI 数据",
         tianshu_store.list_records(pw_user_id) == [] and int(ai_rows or 0) == 0,
     )
 

@@ -414,5 +414,34 @@ def spec() -> dict:
                 get={"parameters": [{"name": "record_id", "in": "path", "required": True, "schema": {"type": "integer"}}]},
                 delete={"parameters": [{"name": "record_id", "in": "path", "required": True, "schema": {"type": "integer"}}]},
             ),
+            "/api/v1/modules/tianshu/ai/divination/quota": _path(
+                "AI 解卦额度", "modules", BEARER + COOKIE,
+                {"200": {"description": "configured / daily_limit / used / remaining / min_interval"}, **error},
+                get={},
+            ),
+            "/api/v1/modules/tianshu/ai/divination": _path(
+                "AI 解卦（统一网关）", "modules", BEARER + COOKIE,
+                {"200": {"description": "content / latency_ms / remaining / daily_limit / record_id"}, **error},
+                post={
+                    "requestBody": {
+                        "required": True,
+                        "content": {"application/json": {"schema": {
+                            "type": "object",
+                            "properties": {
+                                "time": {"type": "string"},
+                                "mode": {"type": "string"},
+                                "question": {"type": "string", "maxLength": 300},
+                                "vals": {"type": "array", "items": {"type": "integer"}},
+                                "cast_id": {"type": "integer"},
+                            },
+                        }}},
+                    }
+                },
+            ),
+            "/api/v1/modules/tianshu/ai/prompt-template": _path(
+                "当前提示词模板", "modules", BEARER + COOKIE,
+                {"200": {"description": "template"}, **error},
+                get={},
+            ),
         },
     }

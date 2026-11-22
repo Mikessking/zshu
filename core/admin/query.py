@@ -56,6 +56,14 @@ VIEWS = {
             "time": "ts",
             "filters": ["actor", "action"],
         },
+        "ai_usage": {
+            "label": "AI 调用",
+            "db": "ai.db",
+            "table": "ai_usage",
+            "fields": ["id", "task", "user_id", "username", "day", "ts", "ok", "latency_ms", "model"],
+            "time": "ts",
+            "filters": ["user_id", "day", "ok", "task"],
+        },
     }
 }
 
@@ -68,14 +76,6 @@ MODULE_VIEWS = {
             "fields": ["id", "user_id", "username", "ts", "mode", "question", "hexagram", "detail", "analysis", "ai_at", "ai_model"],
             "time": "ts",
             "filters": ["user_id", "mode"],
-        },
-        "ai_usage": {
-            "label": "天枢 AI 调用",
-            "db": "tianshu",
-            "table": "ai_usage",
-            "fields": ["id", "user_id", "username", "day", "ts", "ok", "tokens"],
-            "time": "ts",
-            "filters": ["user_id", "day", "ok"],
         },
     }
 }
@@ -122,6 +122,11 @@ def _connect(view: dict):
         return settings_store.connect()
     if view["db"] == "network.db":
         return network_store.connect()
+    if view["db"] == "ai.db":
+        from core.ai import store as ai_store
+
+        ai_store.ensure_db()
+        return ai_store.connect()
     if view["db"] == "tianshu":
         db_path = module_registry.module_data_path("tianshu")
         if not db_path:

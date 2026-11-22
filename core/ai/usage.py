@@ -1,24 +1,22 @@
 #!/usr/bin/env python3
-"""天枢 · AI 解卦额度与调用控制。
+"""AI 模块额度与并发控制。
 
 额度按用户与 IP 双维度限制；同一用户串行、带冷却期；失败调用不占额度。
-额度与调用记录写入本模块数据库，提示词与大模型配置由 core.settings 提供。
 """
 
 import os
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from core.errors import ApiError
-from core.sdk import call_llm, get_user_ai_limit
-from core.settings import store as settings
-from modules.tianshu import store
-from modules.tianshu.engine import BEIJING_TZ
+from core.users.store import get_user_ai_limit
+
+from . import config, store
 
 MIN_INTERVAL = max(5, int(os.environ.get("MEIHUA_AI_INTERVAL", "20")))
 IP_DAILY_LIMIT = max(0, int(os.environ.get("MEIHUA_AI_IP_LIMIT", "60")))
-MAX_TOKENS = max(200, int(os.environ.get("MEIHUA_AI_MAX_TOKENS", "1200")))
+BEIJING_TZ = timezone(timedelta(hours=8))
 
 _CALL_LOCK = threading.Lock()
 _LAST_CALL = {}
@@ -33,10 +31,9 @@ def today() -> str:
 def quota(user: dict) -> dict:
     day = today()
     limit = get_user_ai_limit(user["id"])
-    used = store.count_ai_usage(user["id"], day)
-    config = settings.load_llm_config()
+    used = store.count_usage(user["id"], day)
     return {
-        "configured": bool(config.get("api_key")),
+        "configured": bool(config.llm_config().get("api_key")),
         "daily_limit": limit,
         "used": used,
         "remaining": max(0, limit - used),
@@ -44,7 +41,7 @@ def quota(user: dict) -> dict:
     }
 
 
-def acquire_slot(user: dict, ip: str):
+def acquire_slot(user: dict, ip: str, task: str):
     """同一用户串行、冷却期与每日额度校验，返回 (usage_id, 调用前剩余次数)。"""
     user_id = user["id"]
     day = today()
@@ -63,20 +60,20 @@ def acquire_slot(user: dict, ip: str):
         if wait > 0:
             raise ApiError("解卦过于频繁，请 " + str(int(wait) + 1) + " 秒后再试", 429)
 
-        used = store.count_ai_usage(user_id, day)
+        used = store.count_usage(user_id, day)
         if used >= daily_limit:
             raise ApiError(
                 "今日 AI 解卦次数已用完（每日 " + str(daily_limit) + " 次），请明日再来",
                 429,
             )
-        if IP_DAILY_LIMIT and store.count_ai_usage(0, day, ip=ip) >= IP_DAILY_LIMIT:
+        if IP_DAILY_LIMIT and store.count_usage(0, day, ip=ip) >= IP_DAILY_LIMIT:
             raise ApiError("当前网络今日解卦次数过多，请明日再来", 429)
 
         _INFLIGHT.add(user_id)
         _LAST_CALL[user_id] = time.monotonic()
 
     try:
-        usage_id = store.start_ai_usage(user, ip, day)
+        usage_id = store.start_usage(task, user, ip, day)
     except Exception:
         # 写库失败时必须释放占位，否则该用户会一直被判定为“解卦进行中”。
         release_slot(user_id)
@@ -87,7 +84,3 @@ def acquire_slot(user: dict, ip: str):
 def release_slot(user_id: int) -> None:
     with _CALL_LOCK:
         _INFLIGHT.discard(user_id)
-
-
-def call(config: dict, prompt: str):
-    return call_llm(config, prompt, max_tokens=MAX_TOKENS, temperature=0.6)

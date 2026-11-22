@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """天枢 · 模块数据库 tianshu.db。
 
-只保存本模块的问卦记录与 AI 调用记录；核心用户、会话、平台日志和公网
-配置都不在这里读写。
+只保存本模块的问卦记录；AI 调用、额度与提示词由内部 core.ai 模块独立保存。
+旧版 ai_usage 表仅保留用于历史清理，不再写入。
 """
 
 import json
@@ -12,7 +12,6 @@ import time
 from core import config, dbutil
 
 RECORD_LIMIT_PER_USER = 100
-AI_USAGE_KEEP_DAYS = 90
 _INITIALIZED = set()
 
 
@@ -263,19 +262,20 @@ def list_records(user_id: int, limit: int = 100, offset: int = 0) -> list:
 
 
 def delete_user_data(user_id: int) -> dict:
-    """账号注销时清理本模块属于该用户的记录与 AI 使用记录。"""
+    """账号注销时清理本模块记录；AI 用量由 core.ai 自行清理。"""
     ensure_db()
     with connect() as conn:
         records = conn.execute(
             "DELETE FROM records WHERE user_id = ?", (int(user_id),)
         ).rowcount
+        # 旧版遗留的 AI 用量行一并清理，避免历史库残留。
         usage = conn.execute(
             "DELETE FROM ai_usage WHERE user_id = ?", (int(user_id),)
         ).rowcount
         conn.execute(
             "DELETE FROM record_tombstones WHERE user_id = ?", (int(user_id),)
         )
-    return {"records": int(records or 0), "ai_usage": int(usage or 0)}
+    return {"records": int(records or 0), "legacy_ai_usage": int(usage or 0)}
 
 
 def count_records() -> int:
@@ -285,59 +285,6 @@ def count_records() -> int:
             return int(conn.execute("SELECT COUNT(*) FROM records").fetchone()[0])
     except sqlite3.Error:
         return 0
-
-
-def count_ai_usage(user_id: int, day: str, ip: str = "") -> int:
-    """只统计成功完成的解卦，失败调用不占用每日额度。"""
-    ensure_db()
-    with connect() as conn:
-        if ip:
-            row = conn.execute(
-                "SELECT COUNT(*) FROM ai_usage WHERE ip = ? AND day = ? AND ok = 1",
-                (ip, day),
-            ).fetchone()
-        else:
-            row = conn.execute(
-                "SELECT COUNT(*) FROM ai_usage WHERE user_id = ? AND day = ? AND ok = 1",
-                (user_id, day),
-            ).fetchone()
-    return int(row[0]) if row else 0
-
-
-def count_ai_usage_all(day: str) -> int:
-    """统计某天全模块成功解卦次数（管理端状态展示用）。"""
-    ensure_db()
-    with connect() as conn:
-        row = conn.execute(
-            "SELECT COUNT(*) FROM ai_usage WHERE day = ? AND ok = 1", (day,)
-        ).fetchone()
-    return int(row[0]) if row else 0
-
-
-def start_ai_usage(user: dict, ip: str, day: str) -> int:
-    ensure_db()
-    cutoff = int(time.time()) - AI_USAGE_KEEP_DAYS * 86400
-    with connect() as conn:
-        # 顺带清理过期调用记录，避免 ai_usage 无限增长。
-        conn.execute("DELETE FROM ai_usage WHERE ts < ?", (cutoff,))
-        cur = conn.execute(
-            "INSERT INTO ai_usage (user_id, username, ip, day, ts, ok, tokens) "
-            "VALUES (?, ?, ?, ?, ?, 0, 0)",
-            (user["id"], user["username"], ip, day, int(time.time())),
-        )
-        return int(cur.lastrowid)
-
-
-def finish_ai_usage(usage_id: int, ok: bool, tokens: int = 0) -> None:
-    ensure_db()
-    try:
-        with connect() as conn:
-            conn.execute(
-                "UPDATE ai_usage SET ok = ?, tokens = ? WHERE id = ?",
-                (1 if ok else 0, max(0, int(tokens)), usage_id),
-            )
-    except Exception:
-        pass
 
 
 def save_vals(vals) -> str:

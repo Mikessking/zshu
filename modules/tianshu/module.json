@@ -21,7 +21,7 @@
     "db": "data/tianshu.db",
     "db_env": "MEIHUA_RECORD_DB",
     "schema_version": 1,
-    "views": ["records", "ai_usage"]
+    "views": ["records"]
   },
   "admin_views": [
     {"id": "tianshu-overview", "slug": "overview", "name": "数据总览", "index": "一", "title": "天枢 · 数据总览", "sub": "天枢模块的整体运行数据与系统状态"},

@@ -172,7 +172,7 @@ def _deploy_check(handler) -> None:
         logs_error = conn.execute("SELECT COUNT(*) FROM logs WHERE level = 'ERROR'").fetchone()[0]
     try:
         ai_usage_today = admin_query.count(
-            "tianshu",
+            "core",
             "ai_usage",
             {"day": datetime.now(BEIJING_TZ).strftime("%Y-%m-%d"), "ok": 1},
         )
