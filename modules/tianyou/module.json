@@ -1,7 +1,7 @@
 {
   "id": "tianyou",
   "name": "天游",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "游戏大厅、猜数字、记忆翻牌、金币与虚拟道具兑换",
   "entry": "/m/tianyou/",
   "api_prefix": "/api/v1/modules/tianyou",
@@ -14,7 +14,7 @@
   "data": {
     "db": "data/tianyou.db",
     "db_env": "MEIHUA_TIANYOU_DB",
-    "schema_version": 2,
+    "schema_version": 3,
     "views": ["wallets", "ledger", "sessions", "inventory"]
   },
   "admin_views": [

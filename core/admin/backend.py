@@ -52,6 +52,46 @@ def _admin(handler):
     return user
 
 
+def _module_enabled(module) -> bool:
+    status = str(module.get("status") or "active")
+    web = (module.get("clients") or {}).get("web") or {}
+    return (
+        status not in ("disabled", "deleted", "reserved")
+        and web.get("enabled") is not False
+    )
+
+
+def _module_control_payload() -> dict:
+    """大模块 + 可选子模块的启停状态，供中枢「模块控制」页使用。"""
+    modules = []
+    for module in module_registry.list_modules(include_disabled=True):
+        path = Path(module.get("path") or "")
+        if path.name == "_template":
+            continue
+        item = {
+            "id": module["id"],
+            "name": module["name"],
+            "description": module.get("description", ""),
+            "version": module.get("version", ""),
+            "status": module.get("status", "active"),
+            "enabled": _module_enabled(module),
+            "entry": module.get("entry", ""),
+            "submodules": [],
+        }
+        backend = module_registry.load_backend(
+            module["id"], include_disabled=True
+        )
+        if backend and hasattr(backend, "admin_submodules"):
+            try:
+                submodules = backend.admin_submodules()
+                if isinstance(submodules, list):
+                    item["submodules"] = submodules
+            except Exception:
+                item["submodules"] = []
+        modules.append(item)
+    return {"ok": True, "modules": modules}
+
+
 def _listen_port(handler):
     try:
         return int(handler.server.server_address[1])
@@ -482,6 +522,7 @@ def handle_get(handler, path: str, query) -> bool:
             "placeholders": settings.PROMPT_PLACEHOLDER_GUIDE,
         }),
         "/api/admin/modules": lambda h: h.send_json({"ok": True, "modules": module_registry.admin_views()}),
+        "/api/admin/module-control": lambda h: h.send_json(_module_control_payload()),
         "/api/admin/query/views": lambda h: h.send_json({"ok": True, "views": admin_query.list_views()}),
     }
     if normalized in admin_gets:
@@ -875,6 +916,60 @@ def handle_post(handler, path: str) -> bool:
             "操作者：" + admin_user["username"] + " · 目标：" + result["username"] + " · 每日 " + str(result["ai_daily_limit"]) + " 次",
         )
         handler.send_json({"ok": True, "user": result})
+        return True
+
+    if normalized == "/api/admin/module-control":
+        admin_user = _admin(handler)
+        if not admin_user:
+            return True
+        data = handler.read_json_body()
+        module_id = _clean(data.get("module_id"), 40)
+        submodule_id = _clean(data.get("submodule_id"), 40)
+        enabled = data.get("enabled")
+        if not isinstance(enabled, bool):
+            raise ValueError("enabled 必须是布尔值")
+        if not module_id:
+            raise ValueError("module_id 不能为空")
+        module = module_registry.get_module(module_id, include_disabled=True)
+        if not module:
+            handler.send_json({"ok": False, "error": "模块不存在"}, 404)
+            return True
+        if Path(module.get("path") or "").name == "_template":
+            handler.send_json({"ok": False, "error": "模板模块不能启停"}, 403)
+            return True
+        action = "启用" if enabled else "禁用"
+        if submodule_id:
+            backend = module_registry.load_backend(
+                module_id, include_disabled=True
+            )
+            if not backend or not hasattr(backend, "set_submodule_status"):
+                handler.send_json(
+                    {"ok": False, "error": "该模块不支持子模块启停"}, 400
+                )
+                return True
+            try:
+                result = backend.set_submodule_status(submodule_id, enabled)
+            except ValueError as exc:
+                handler.send_json({"ok": False, "error": str(exc)}, 400)
+                return True
+            platform_log.write(
+                "INFO" if enabled else "WARN",
+                "模块管理",
+                action + "子游戏",
+                "操作者：" + admin_user["username"] + " · "
+                + module_id + "/" + submodule_id,
+            )
+        else:
+            result = module_registry.set_module_status(module_id, enabled)
+            platform_log.write(
+                "INFO" if enabled else "WARN",
+                "模块管理",
+                action + "模块",
+                "操作者：" + admin_user["username"] + " · " + module_id,
+            )
+        payload = _module_control_payload()
+        payload["result"] = result
+        handler.send_json(payload)
         return True
 
     if normalized == "/api/admin/users/ban":

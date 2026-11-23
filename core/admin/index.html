@@ -237,6 +237,31 @@
   .module-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:auto}
   .module-actions .ghost-small{display:inline-flex;align-items:center;text-decoration:none}
 
+  .module-control-list{display:flex;flex-direction:column;gap:12px}
+  .module-control-item{
+    padding:16px;border:1px solid var(--line);border-radius:14px;
+    background:#fffdf8;box-shadow:0 6px 18px rgba(70,50,20,.04);
+  }
+  .module-control-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  .module-control-info{flex:1;min-width:220px}
+  .module-control-info h3{margin:0;font-size:16px;font-weight:600;letter-spacing:.1em}
+  .module-control-info p{margin:4px 0 0;font-size:12px;line-height:1.7;color:#8b8172;word-break:break-word}
+  .module-control-actions{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap}
+  .module-control-sub{
+    margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .module-control-sub-title{font-size:10.5px;letter-spacing:.14em;color:var(--muted)}
+  .module-control-sub-row{
+    display:flex;align-items:center;gap:10px;padding:8px 10px;
+    border:1px solid #ede4d5;border-radius:9px;background:#faf5e9;
+  }
+  .module-control-sub-row .name{flex:1;min-width:0;font-size:13px;color:#4f463a}
+  .module-control-sub-row .sub{font-size:11px;color:#9a8f7c}
+  .module-control-empty{padding:18px;border:1px dashed var(--line);border-radius:10px;text-align:center;color:var(--muted);font-size:12px}
+  .module-control-actions button:disabled,
+  .module-control-sub-row button:disabled{opacity:.45;cursor:not-allowed}
+
   .security-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
   .security-chip{
     display:inline-flex;align-items:center;gap:6px;
@@ -646,6 +671,20 @@
       </section>
     </section>
 
+    <section class="view" data-view="module-control" hidden>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>模块控制</h2>
+          <span class="meta">关闭后立即从用户端与导航消失，数据保留</span>
+        </div>
+        <p class="panel-note" style="margin-top:0">
+          大模块可整体启停；天游可展开管理子游戏。子游戏状态保存在天游数据库，
+          关闭后大厅不再展示该玩法，相关接口返回「该玩法已关闭」。
+        </p>
+        <div id="moduleControlList" class="module-control-list"></div>
+      </section>
+    </section>
+
     <section class="view" data-view="overview" hidden>
       <section class="stat-grid" id="hubStatGrid"></section>
 
@@ -958,7 +997,8 @@ const API = '/api';
 const HUB_VIEWS = [
   { id: 'hub', slug: 'hub', name: '模块入口', index: '一', title: '中枢', sub: '选择大模块进入对应管理界面' },
   { id: 'overview', slug: 'overview', name: '总览', index: '二', title: '中枢总览', sub: '网站运行状态与 API 状态' },
-  { id: 'deploy', slug: 'deploy', name: '部署与安全', index: '三', title: '部署与安全', sub: '公网入口、服务器环境与上线前自检' }
+  { id: 'deploy', slug: 'deploy', name: '部署与安全', index: '三', title: '部署与安全', sub: '公网入口、服务器环境与上线前自检' },
+  { id: 'module-control', slug: 'module-control', name: '模块控制', index: '四', title: '模块控制', sub: '启停大模块与天游子游戏' }
 ];
 
 // 模块列表由 /api/v1/modules 动态加载；删除或禁用模块后导航与卡片自动消失。
@@ -1237,12 +1277,128 @@ const VIEW_LOADERS = {
   hub: loadHub,
   overview: loadOverview,
   deploy: loadDeploy,
+  'module-control': loadModuleControl,
   'tianshu-overview': loadTianshuOverview,
   'tianshu-logs': loadTianshuLogs,
   'tianshu-llm': loadTianshuLlm,
   'tianshu-network': loadTianshuNetwork,
   'tianshu-users': loadTianshuUsers
 };
+
+async function loadModuleControl() {
+  const data = await api('/admin/module-control');
+  renderModuleControl(data.modules || []);
+}
+
+function renderModuleControl(modules) {
+  const list = $('moduleControlList');
+  if (!list) return;
+  list.textContent = '';
+  if (!modules.length) {
+    const empty = document.createElement('div');
+    empty.className = 'module-control-empty';
+    empty.textContent = '暂无可管理的业务模块。';
+    list.appendChild(empty);
+    return;
+  }
+  modules.forEach(mod => list.appendChild(moduleControlItem(mod)));
+}
+
+function moduleControlItem(mod) {
+  const item = document.createElement('article');
+  item.className = 'module-control-item';
+
+  const head = document.createElement('div');
+  head.className = 'module-control-head';
+  const info = document.createElement('div');
+  info.className = 'module-control-info';
+  const title = document.createElement('h3');
+  title.textContent = mod.name + (mod.version ? ' · v' + mod.version : '');
+  const desc = document.createElement('p');
+  desc.textContent = mod.description || '暂无描述';
+  info.append(title, desc);
+
+  const actions = document.createElement('div');
+  actions.className = 'module-control-actions';
+  const status = document.createElement('span');
+  status.className = 'status-pill' + (mod.enabled ? '' : ' offline');
+  status.textContent = mod.enabled ? '启用中' : '已禁用';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = mod.enabled ? 'ghost-small' : 'primary-small';
+  toggle.textContent = mod.enabled ? '禁用模块' : '启用模块';
+  toggle.addEventListener('click', () => {
+    toggleModuleControl(mod, null, !mod.enabled, toggle);
+  });
+  actions.append(status, toggle);
+  head.append(info, actions);
+  item.appendChild(head);
+
+  if (Array.isArray(mod.submodules) && mod.submodules.length) {
+    const sub = document.createElement('div');
+    sub.className = 'module-control-sub';
+    const label = document.createElement('div');
+    label.className = 'module-control-sub-title';
+    label.textContent = '子游戏（' + mod.submodules.length + '）';
+    sub.appendChild(label);
+    mod.submodules.forEach(submodule => {
+      const row = document.createElement('div');
+      row.className = 'module-control-sub-row';
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = submodule.name;
+      const state = document.createElement('span');
+      state.className = 'status-pill' + (submodule.enabled ? '' : ' offline');
+      state.textContent = submodule.enabled ? '启用中' : '已禁用';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = submodule.enabled ? 'ghost-small' : 'primary-small';
+      button.textContent = submodule.enabled ? '禁用' : '启用';
+      button.disabled = !mod.enabled;
+      if (!mod.enabled) button.title = '请先启用上级模块';
+      button.addEventListener('click', () => {
+        toggleModuleControl(mod, submodule, !submodule.enabled, button);
+      });
+      row.append(name, state, button);
+      sub.appendChild(row);
+    });
+    item.appendChild(sub);
+  }
+  return item;
+}
+
+async function toggleModuleControl(mod, submodule, enabled, button) {
+  const target = submodule
+    ? '子游戏「' + submodule.name + '」'
+    : '模块「' + mod.name + '」';
+  const verb = enabled ? '启用' : '禁用';
+  const note = enabled ? '' : '\n关闭后用户端入口与接口会立即不可用，数据保留。';
+  if (!window.confirm('确定' + verb + target + '吗？' + note)) return;
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = '处理中…';
+  try {
+    const data = await api('/admin/module-control', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        module_id: mod.id,
+        submodule_id: submodule ? submodule.id : '',
+        enabled
+      })
+    });
+    showToast(verb + '成功');
+    if (submodule) {
+      renderModuleControl(data.modules || []);
+    } else {
+      setTimeout(() => window.location.reload(), 600);
+    }
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = original;
+    showToast(error.message || '操作失败');
+  }
+}
 
 async function loadView(view, silent = false) {
   const loader = VIEW_LOADERS[view];

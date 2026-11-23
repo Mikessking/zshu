@@ -35,6 +35,11 @@ struct TianyouLobbyView: View {
                     }
 
                     Section("玩法") {
+                        if lobby.games.isEmpty {
+                            Text("暂无可玩玩法，请联系管理员开启。")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                         ForEach(lobby.games) { game in
                             let active = lobby.active_sessions.first {
                                 $0.game_id == game.id && $0.status == "active"

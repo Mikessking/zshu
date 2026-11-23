@@ -104,6 +104,12 @@ CREATE TABLE IF NOT EXISTS inventory (
     acquired_at INTEGER NOT NULL,
     PRIMARY KEY(user_id, item_id)
 );
+
+CREATE TABLE IF NOT EXISTS game_settings (
+    game_id TEXT PRIMARY KEY,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    updated_at INTEGER NOT NULL
+);
 """
 
 ITEMS = (
@@ -176,6 +182,26 @@ def transaction():
 
 def now_ms() -> int:
     return int(time.time() * 1000)
+
+
+def game_overrides() -> dict:
+    """读取子游戏启停覆盖；没有记录时由清单默认值决定。"""
+    ensure_db()
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT game_id, enabled FROM game_settings"
+        ).fetchall()
+    return {str(row["game_id"]): bool(row["enabled"]) for row in rows}
+
+
+def set_game_override(game_id: str, enabled: bool) -> None:
+    with transaction() as conn:
+        conn.execute(
+            "INSERT INTO game_settings (game_id, enabled, updated_at) "
+            "VALUES (?, ?, ?) ON CONFLICT(game_id) DO UPDATE SET "
+            "enabled = excluded.enabled, updated_at = excluded.updated_at",
+            (str(game_id), 1 if enabled else 0, now_ms()),
+        )
 
 
 def cleanup_stale(conn, now: int = None) -> dict:

@@ -13,10 +13,16 @@ import time
 
 from core.errors import ApiError
 from modules.tianyou import economy, store
-from modules.tianyou.games import catalog, get as get_game
+from modules.tianyou.games import (
+    admin_catalog,
+    catalog,
+    get as get_game,
+    get_meta,
+    set_game_status,
+)
 
 PREFIX = "/api/v1/modules/tianyou"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 SESSION_TTL_MS = 10 * 60 * 1000
 MAX_ACTIVE_SESSIONS = 3
@@ -99,13 +105,14 @@ def _expire_sessions(conn, user_id: int, now: int) -> None:
     )
 
 
-def _session_payload(row) -> dict:
-    game = get_game(row["game_id"])
+def _session_payload(row, conn=None) -> dict:
+    meta = get_meta(row["game_id"], conn=conn)
+    game = get_game(row["game_id"], conn=conn)
     state = economy.decode_state(row["state"])
     return {
         "id": int(row["id"]),
         "game_id": str(row["game_id"]),
-        "game_name": game.NAME if game else str(row["game_id"]),
+        "game_name": (meta or {}).get("name") or str(row["game_id"]),
         "status": str(row["status"]),
         "state": game.public_state(state) if game else {},
         "reward": int(row["reward"]),
@@ -121,22 +128,32 @@ def _active_sessions(conn, user_id: int, now: int) -> list:
         "AND expires_at > ? ORDER BY id DESC LIMIT ?",
         (int(user_id), now, MAX_ACTIVE_SESSIONS),
     ).fetchall()
-    return [_session_payload(row) for row in rows]
+    result = []
+    for row in rows:
+        meta = get_meta(row["game_id"], conn=conn)
+        if meta and meta["enabled"]:
+            result.append(_session_payload(row, conn=conn))
+    return result
 
 
 def status(handler=None) -> dict:
     store.ensure_db()
-    games = catalog()
+    active_games = catalog()
+    all_games = admin_catalog()
     is_admin = bool(handler and handler.admin_user())
     payload = {
         "ok": True,
         "module": "tianyou",
         "version": VERSION,
-        "games": len(games),
-        "game_list": [game["name"] for game in games],
+        "games": len(active_games),
+        "game_list": [game["name"] for game in active_games],
     }
     if not is_admin:
         return payload
+    payload["games_total"] = len(all_games)
+    payload["games_disabled"] = sum(
+        1 for game in all_games if not game.get("enabled")
+    )
     today_start = economy.day_start_ms()
     now = store.now_ms()
     with store.connect() as conn:
@@ -176,11 +193,12 @@ def _lobby(handler, user) -> None:
         _expire_sessions(conn, user["id"], now)
         active = _active_sessions(conn, user["id"], now)
         inventory = economy.inventory_items(conn, user["id"])
+        games = catalog(conn=conn)
     handler.send_json({
         "ok": True,
         "wallet": wallet,
         "daily": daily,
-        "games": catalog(),
+        "games": games,
         "active_sessions": active,
         "inventory": inventory,
     })
@@ -232,7 +250,12 @@ def _session(handler, user, session_id: int) -> None:
         ).fetchone()
         if row is None:
             raise ApiError("会话不存在", 404, "session_not_found")
-        payload = _session_payload(row)
+        meta = get_meta(row["game_id"], conn=conn)
+        if meta is None:
+            raise ApiError("玩法不存在", 404, "game_not_found")
+        if not meta["enabled"]:
+            raise ApiError("该玩法已关闭", 409, "game_disabled")
+        payload = _session_payload(row, conn=conn)
         wallet = economy.wallet_payload(conn, user)
         daily = economy.daily_payload(conn, user["id"])
     handler.send_json({
@@ -244,6 +267,11 @@ def _session(handler, user, session_id: int) -> None:
 
 
 def _start(handler, user, game_id: str) -> None:
+    meta = get_meta(game_id)
+    if meta is None:
+        raise ApiError("玩法不存在", 404, "game_not_found")
+    if not meta["enabled"]:
+        raise ApiError("该玩法已关闭", 409, "game_disabled")
     game = get_game(game_id)
     if game is None:
         raise ApiError("玩法不存在", 404, "game_not_found")
@@ -276,7 +304,7 @@ def _start(handler, user, game_id: str) -> None:
             daily = economy.daily_payload(conn, user["id"])
             handler.send_json({
                 "ok": True,
-                "session": _session_payload(existing),
+                "session": _session_payload(existing, conn=conn),
                 "wallet": wallet,
                 "daily": daily,
             })
@@ -303,7 +331,7 @@ def _start(handler, user, game_id: str) -> None:
         row = conn.execute(
             "SELECT * FROM sessions WHERE id = ?", (int(cursor.lastrowid),)
         ).fetchone()
-        payload = _session_payload(row)
+        payload = _session_payload(row, conn=conn)
     handler.send_json({
         "ok": True,
         "session": payload,
@@ -355,11 +383,17 @@ def _action(handler, user, game_id: str) -> None:
         if int(row["expires_at"]) <= now:
             # 直接返回错误；过期状态由下一次大厅/会话读取时统一清理。
             raise ApiError("本局已过期，请重新开始", 409, "session_expired")
+        meta = get_meta(row["game_id"], conn=conn)
+        if meta is None:
+            raise ApiError("玩法不存在", 400, "game_not_found")
+        if not meta["enabled"]:
+            raise ApiError("该玩法已关闭", 409, "game_disabled")
         if not _action_allowed(user["id"]):
             raise ApiError("操作过于频繁，请稍后再试", 429, "rate_limited")
-
-        game = get_game(row["game_id"])
-        if game is None or str(row["game_id"]) != str(game_id):
+        game = get_game(row["game_id"], conn=conn)
+        if game is None:
+            raise ApiError("该玩法已关闭", 409, "game_disabled")
+        if str(row["game_id"]) != str(game_id):
             raise ApiError("玩法不匹配", 400, "invalid_request")
         state = economy.decode_state(row["state"])
         try:
@@ -397,7 +431,7 @@ def _action(handler, user, game_id: str) -> None:
         ).fetchone()
         payload = {
             "ok": True,
-            "session": _session_payload(fresh),
+            "session": _session_payload(fresh, conn=conn),
             "result": outcome.get("result") or {},
             "reward": reward,
             "reward_capped": bool(capped),
@@ -438,6 +472,16 @@ def purge_user_data(user_id: int) -> dict:
     store.ensure_db()
     with store.transaction() as conn:
         return economy.purge_user_data(conn, int(user_id))
+
+
+def admin_submodules() -> list:
+    """供核心管理端读取天游子游戏状态。"""
+    return admin_catalog()
+
+
+def set_submodule_status(game_id: str, enabled: bool) -> dict:
+    """供核心管理端启停天游子游戏。"""
+    return set_game_status(game_id, enabled)
 
 
 def handle(handler, method: str, path: str, query, admin_user=None) -> bool:

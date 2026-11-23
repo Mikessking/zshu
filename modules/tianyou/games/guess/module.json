@@ -1,0 +1,11 @@
+{
+  "id": "guess",
+  "name": "猜数字",
+  "version": "1.0.0",
+  "description": "在 7 次机会内猜中 1–100 之间的数字，猜得越快奖励越高。",
+  "rules": "每次提交后会给出一高一低提示；7 次未猜中本局结束。",
+  "reward_hint": "最高 60 金币",
+  "frontend": "guess.html",
+  "status": "active",
+  "sort": 10
+}

@@ -190,6 +190,18 @@ def db_counts(path):
         return {}
 
 
+def rename_with_retry(source, target, attempts: int = 10):
+    """Windows 下模块目录可能被短暂占用，重试几次再失败。"""
+    for attempt in range(attempts):
+        try:
+            os.rename(source, target)
+            return
+        except PermissionError:
+            if attempt >= attempts - 1:
+                raise
+            time.sleep(0.2)
+
+
 def tianyou_play_guess(cookie, tag):
     """用服务端返回的 low/high 做二分，最多 7 次猜中，返回最后一次响应。"""
     status, raw, _ = http(
@@ -1964,6 +1976,168 @@ def main() -> int:
         "409" in (action_spec.get("responses") or {}),
     )
 
+    section("3.6.2 天游子模块与中枢模块控制")
+    status, raw, _ = http("GET", "/api/v1/admin/module-control", cookie=user_cookie)
+    check("普通用户不能读取模块控制", status == 403, str(status))
+    status, raw, _ = http("GET", "/api/v1/admin/module-control", cookie=admin_cookie)
+    control = json_of((status, raw, {}))
+    ty_module = next(
+        (m for m in control.get("modules") or [] if m.get("id") == "tianyou"),
+        None,
+    )
+    sub_ids = [s.get("id") for s in (ty_module or {}).get("submodules") or []]
+    check(
+        "中枢模块控制包含天游与子游戏",
+        status == 200
+        and ty_module is not None
+        and {"guess", "memory"}.issubset(set(sub_ids)),
+        str(sub_ids),
+    )
+    check(
+        "天游子游戏默认启用",
+        all(s.get("enabled") for s in (ty_module or {}).get("submodules") or []),
+    )
+
+    guess_manifest = ROOT / "modules" / "tianyou" / "games" / "guess" / "module.json"
+    guess_manifest_text = guess_manifest.read_text(encoding="utf-8")
+    ty_manifest = ROOT / "modules" / "tianyou" / "module.json"
+    ty_original = ty_manifest.read_text(encoding="utf-8")
+    try:
+        status, raw, _ = http(
+            "POST", "/api/v1/admin/module-control",
+            {"module_id": "tianyou", "submodule_id": "guess", "enabled": False},
+            cookie=admin_cookie,
+        )
+        check("禁用天游子游戏成功", status == 200, str(status))
+        check(
+            "子游戏启停不修改 Git 清单",
+            guess_manifest.read_text(encoding="utf-8") == guess_manifest_text,
+        )
+        status, raw, _ = http(
+            "GET", "/api/v1/modules/tianyou/lobby", cookie=user_cookie
+        )
+        lobby_after_disable = json_of((status, raw, {}))
+        game_ids = [g.get("id") for g in lobby_after_disable.get("games") or []]
+        check(
+            "禁用后大厅不再展示该玩法",
+            status == 200
+            and "guess" not in game_ids
+            and "memory" in game_ids,
+            str(game_ids),
+        )
+        status, raw, _ = http(
+            "POST", "/api/v1/modules/tianyou/games/guess/start",
+            {"request_id": "disabled-start-1"}, cookie=user_cookie,
+        )
+        check(
+            "禁用玩法 start 返回 game_disabled",
+            status == 409
+            and json_of((status, raw, {})).get("code") == "game_disabled",
+            str(status),
+        )
+
+        http(
+            "POST", "/api/v1/admin/module-control",
+            {"module_id": "tianyou", "submodule_id": "guess", "enabled": True},
+            cookie=admin_cookie,
+        )
+        status, raw, _ = http(
+            "POST", "/api/v1/modules/tianyou/games/guess/start",
+            {"request_id": "disabled-action-start"}, cookie=user_cookie,
+        )
+        disabled_session = json_of((status, raw, {})).get("session") or {}
+        http(
+            "POST", "/api/v1/admin/module-control",
+            {"module_id": "tianyou", "submodule_id": "guess", "enabled": False},
+            cookie=admin_cookie,
+        )
+        status, raw, _ = http(
+            "POST", "/api/v1/modules/tianyou/games/guess/action",
+            {
+                "session_id": disabled_session.get("id"),
+                "request_id": "disabled-action-1",
+                "guess": 50,
+            },
+            cookie=user_cookie,
+        )
+        check(
+            "禁用玩法 action 返回 game_disabled",
+            status == 409
+            and json_of((status, raw, {})).get("code") == "game_disabled",
+            str(status),
+        )
+
+        http(
+            "POST", "/api/v1/admin/module-control",
+            {"module_id": "tianyou", "submodule_id": "memory", "enabled": False},
+            cookie=admin_cookie,
+        )
+        status, raw, _ = http(
+            "GET", "/api/v1/modules/tianyou/lobby", cookie=user_cookie
+        )
+        check(
+            "全部子游戏关闭时大厅为空",
+            status == 200
+            and not (json_of((status, raw, {})).get("games") or []),
+            str(status),
+        )
+        for game_id in ("guess", "memory"):
+            status, raw, _ = http(
+                "POST", "/api/v1/admin/module-control",
+                {"module_id": "tianyou", "submodule_id": game_id, "enabled": True},
+                cookie=admin_cookie,
+            )
+            check("恢复天游子游戏 " + game_id, status == 200, str(status))
+
+        status, raw, _ = http(
+            "POST", "/api/v1/admin/module-control",
+            {"module_id": "tianyou", "enabled": False},
+            cookie=admin_cookie,
+        )
+        check("中枢可直接禁用天游模块", status == 200, str(status))
+        status, raw, _ = http("GET", "/api/v1/modules?preview=1")
+        ids = [m.get("id") for m in json_of((status, raw, {})).get("modules") or []]
+        check("禁用天游后模块清单消失", "tianyou" not in ids, str(ids))
+        status, raw, _ = http("GET", "/m/tianyou/")
+        check("禁用天游后前端 404", status == 404, str(status))
+        status, raw, _ = http(
+            "GET", "/api/v1/modules/tianyou/lobby", cookie=user_cookie
+        )
+        check("禁用天游后 API 404", status == 404, str(status))
+        status, raw, _ = http(
+            "GET", "/api/v1/admin/module-control", cookie=admin_cookie
+        )
+        disabled_ty = next(
+            (
+                m for m in json_of((status, raw, {})).get("modules") or []
+                if m.get("id") == "tianyou"
+            ),
+            None,
+        )
+        check(
+            "禁用后模块控制仍可看到天游",
+            disabled_ty is not None and disabled_ty.get("enabled") is False,
+            str(disabled_ty),
+        )
+        status, raw, _ = http(
+            "POST", "/api/v1/admin/module-control",
+            {"module_id": "tianyou", "enabled": True},
+            cookie=admin_cookie,
+        )
+        check("中枢可重新启用天游模块", status == 200, str(status))
+        time.sleep(0.2)
+        status, raw, _ = http("GET", "/m/tianyou/", cookie=user_cookie)
+        check("重新启用后天游前端恢复", status == 200, str(status))
+    finally:
+        ty_manifest.write_text(ty_original, encoding="utf-8")
+        for game_id in ("guess", "memory"):
+            http(
+                "POST", "/api/v1/admin/module-control",
+                {"module_id": "tianyou", "submodule_id": game_id, "enabled": True},
+                cookie=admin_cookie,
+            )
+        time.sleep(0.2)
+
     status, raw, _ = http(
         "GET",
         "/api/v1/admin/query?module=tianyou&view=ledger&user_id=" + str(alice_id),
@@ -2055,8 +2229,9 @@ def main() -> int:
 
     section("5. 模块降级与容错")
     module_dir = ROOT / "modules" / "tianshu"
-    off_dir = ROOT / "modules" / "tianshu_off"
-    os.rename(module_dir, off_dir)
+    tianshu_manifest = module_dir / "module.json"
+    tianshu_manifest_off = module_dir / "module.json.off"
+    rename_with_retry(tianshu_manifest, tianshu_manifest_off)
     try:
         time.sleep(0.2)
         status, raw, _ = http("GET", "/")
@@ -2065,11 +2240,11 @@ def main() -> int:
         module_404 = status == 404
         status, raw, _ = http("GET", "/api/v1/modules", cookie=user_cookie)
         no_tianshu = not any(m.get("id") == "tianshu" for m in json_of((status, raw, {})).get("modules") or [])
-        check("模块目录缺失：核心正常", core_ok)
-        check("模块目录缺失：天枢 404", module_404)
-        check("模块目录缺失：清单自动消失", no_tianshu)
+        check("模块清单缺失：核心正常", core_ok)
+        check("模块清单缺失：天枢 404", module_404)
+        check("模块清单缺失：清单自动消失", no_tianshu)
     finally:
-        os.rename(off_dir, module_dir)
+        rename_with_retry(tianshu_manifest_off, tianshu_manifest)
 
     time.sleep(0.2)
     status, raw, _ = http("GET", "/m/tianshu/", cookie=user_cookie)

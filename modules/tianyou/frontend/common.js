@@ -16,6 +16,7 @@
     session_finished: '本局已经结束',
     session_expired: '本局已过期，请重新开始',
     request_id_conflict: '请求编号已用于其他操作，请重新提交',
+    game_disabled: '该玩法已关闭',
     too_many_sessions: '进行中的对局过多，请先完成或稍后再试',
     daily_play_limit: '今日游玩次数已用完',
     rate_limited: '操作太快了，请稍等片刻',

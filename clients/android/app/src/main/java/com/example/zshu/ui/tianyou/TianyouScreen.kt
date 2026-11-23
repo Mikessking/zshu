@@ -191,6 +191,15 @@ private fun TianyouLobbyScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item { DailyCard(state.lobby) }
+                if ((state.lobby?.games ?: emptyList()).isEmpty()) {
+                    item {
+                        Text(
+                            text = "暂无可玩玩法，请联系管理员开启。",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 items(state.lobby?.games ?: emptyList(), key = { it.id }) { game ->
                     GameCard(
                         game = game,

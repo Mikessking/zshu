@@ -92,7 +92,7 @@ D:\zshu\
       data/tianshu.db
     tianyou/                天游模块（可卸载）
       module.json backend.py store.py economy.py
-      games/                游戏注册表 + guess.py / memory.py
+      games/                子游戏模块：guess/、memory/（各自 module.json + logic.py）
       frontend/index.html guess.html memory.html items.html ledger.html
       data/tianyou.db
     _template/              新模块模板（复制后修改 module.json）
@@ -175,6 +175,8 @@ D:\zshu\
 | `GET /api/v1/modules/tianyou/sessions/<id>` | 恢复本人进行中的对局 | 登录用户 |
 | `GET /api/v1/modules/tianyou/wallet` / `ledger` / `items` | 钱包、金币流水与虚拟道具目录 | 登录用户 |
 | `POST /api/v1/modules/tianyou/exchange` | 兑换虚拟道具（`request_id` 幂等，仅扣金币） | 登录用户 |
+| `GET /api/admin/module-control` | 大模块与子游戏启停状态 | 超管 |
+| `POST /api/admin/module-control` | 启停大模块，或启停天游子游戏 | 超管 |
 | `GET /api/v1/app/config` | App 配置、最低版本、隐私/条款/支持地址 | 公开 |
 | `POST /api/v1/auth/password` | App 改密；返回新的 access/refresh Token | 登录用户 |
 | `GET /api/v1/me/sessions` | 当前账号有效登录设备（标记 current） | 登录用户 |
@@ -370,7 +372,7 @@ AccessKey 永不出现在网页响应或日志中。
 | 公网/网关 | `/admin/network/*` | core/network/* | `/api/admin/network*` | network.db | 7 个只读视图 | 否 |
 | 本机管理器 | — | manager/*、manager_gui.py | 本地直调 core | network.db、data/admins.db | 8 个页签 | 否 |
 | 天枢 | `/m/tianshu/` | modules/tianshu/* | `/api/casts`（GET 读取，POST 已下线）、`/api/ai/*` 与 `/api/prompt-template`（已下线 410）、`/api/v1/modules/tianshu/cast`、`/api/admin/records`、`/api/v1/modules/tianshu/*`（含 AI 网关） | tianshu.db | 5 个天枢视图 | 是 |
-| 天游 | `/m/tianyou/` | modules/tianyou/* | `/api/v1/modules/tianyou/*`（大厅、对局、钱包、流水、道具、兑换） | tianyou.db | 1 个天游视图 | 是 |
+| 天游 | `/m/tianyou/` | modules/tianyou/*（含 games/<id>/ 子游戏模块） | `/api/v1/modules/tianyou/*`（大厅、对局、钱包、流水、道具、兑换） | tianyou.db | 1 个天游视图 + 中枢模块控制 | 是 |
 | 新模块模板 | — | modules/_template/* | — | 模块自建 | 模块清单 | 是（模板保留） |
 
 ## 11. 新增/删除/重命名模块与目录

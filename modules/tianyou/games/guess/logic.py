@@ -3,12 +3,6 @@
 
 import secrets
 
-GAME_ID = "guess"
-NAME = "猜数字"
-DESCRIPTION = "在 7 次机会内猜中 1–100 之间的数字，猜得越快奖励越高。"
-RULES = "每次提交后会给出一高一低提示；7 次未猜中本局结束。"
-REWARD_HINT = "最高 60 金币"
-
 MAX_ATTEMPTS = 7
 REWARDS = {1: 60, 2: 50, 3: 45, 4: 40, 5: 30, 6: 20, 7: 10}
 

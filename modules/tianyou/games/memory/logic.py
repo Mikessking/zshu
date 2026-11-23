@@ -3,12 +3,6 @@
 
 import secrets
 
-GAME_ID = "memory"
-NAME = "记忆翻牌"
-DESCRIPTION = "翻开 4×4 的牌阵，找出全部 8 对相同的牌。"
-RULES = "每次翻两张；配对成功保持翻开，配对失败自动盖回。配对尝试越少奖励越高。"
-REWARD_HINT = "最高 50 金币"
-
 COLUMNS = 4
 ROWS = 4
 PAIRS = 8

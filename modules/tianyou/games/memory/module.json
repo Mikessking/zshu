@@ -1,0 +1,11 @@
+{
+  "id": "memory",
+  "name": "记忆翻牌",
+  "version": "1.0.0",
+  "description": "翻开 4×4 的牌阵，找出全部 8 对相同的牌。",
+  "rules": "每次翻两张；配对成功保持翻开，配对失败自动盖回。配对尝试越少奖励越高。",
+  "reward_hint": "最高 50 金币",
+  "frontend": "memory.html",
+  "status": "active",
+  "sort": 20
+}

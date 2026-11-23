@@ -93,7 +93,8 @@
     var actions = T.make('div', 'game-actions');
     if (active) {
       var continueLink = T.make('a', 'btn btn-primary', '继续对局');
-      continueLink.href = '/m/tianyou/' + game.id + '.html?session=' + encodeURIComponent(active.id);
+      continueLink.href = '/m/tianyou/' + (game.frontend || (game.id + '.html'))
+        + '?session=' + encodeURIComponent(active.id);
       actions.appendChild(continueLink);
     }
     var start = T.make('button', active ? 'btn btn-ghost' : 'btn btn-primary', active ? '新开一局' : '开始游戏');
@@ -117,7 +118,8 @@
         method: 'POST',
         body: { request_id: T.requestId() }
       });
-      window.location.href = '/m/tianyou/' + game.id + '.html?session=' + encodeURIComponent(data.session.id);
+      window.location.href = '/m/tianyou/' + (game.frontend || (game.id + '.html'))
+        + '?session=' + encodeURIComponent(data.session.id);
     } catch (error) {
       T.showError('lobbyStatus', T.errorText(error));
       T.setBusy(button, false);
@@ -137,6 +139,9 @@
     renderWallet();
     var grid = document.getElementById('gameGrid');
     grid.textContent = '';
+    if (!(lobby.games || []).length) {
+      grid.appendChild(T.make('div', 'panel loading', '暂无可玩玩法，请联系管理员开启。'));
+    }
     (lobby.games || []).forEach(function (game) {
       grid.appendChild(gameCard(game));
     });
