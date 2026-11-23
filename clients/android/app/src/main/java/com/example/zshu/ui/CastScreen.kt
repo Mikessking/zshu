@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -19,7 +20,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,11 +33,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.zshu.data.AiQuotaResponse
+import com.example.zshu.data.ApiException
 import com.example.zshu.data.CastInfo
 import com.example.zshu.data.CastLine
 import com.example.zshu.data.LocalPrefs
 import com.example.zshu.data.ZshuRepository
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /** 起卦方式：与服务端 cast.py 的 mode 取值一一对应。 */
 private data class CastMode(val key: String, val label: String, val hint: String)
@@ -46,7 +52,7 @@ private val castModes = listOf(
 )
 
 @Composable
-fun CastScreen() {
+fun CastScreen(userId: Int) {
     val repo = remember { ZshuRepository() }
     val scope = rememberCoroutineScope()
     var mode by remember {
@@ -58,7 +64,77 @@ fun CastScreen() {
     var result by remember { mutableStateOf<CastInfo?>(null) }
     var error by remember { mutableStateOf<UiError?>(null) }
     var busy by remember { mutableStateOf(false) }
+
+    var quota by remember { mutableStateOf<AiQuotaResponse?>(null) }
+    var quotaChecked by remember { mutableStateOf(false) }
+    var aiBusy by remember { mutableStateOf(false) }
+    var aiContent by remember { mutableStateOf("") }
+    var aiMeta by remember { mutableStateOf("") }
+    var aiError by remember { mutableStateOf<UiError?>(null) }
+    var aiAnswered by remember { mutableStateOf(false) }
+
     val currentMode = castModes.firstOrNull { it.key == mode } ?: castModes.first()
+
+    fun resetAi() {
+        aiContent = ""
+        aiMeta = ""
+        aiError = null
+        aiAnswered = false
+    }
+
+    fun refreshQuota() {
+        scope.launch {
+            try {
+                quota = repo.aiQuota()
+            } catch (_: Exception) {
+                // 额度查询失败不影响起卦；AI 按钮仍允许直接尝试。
+            } finally {
+                quotaChecked = true
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) { refreshQuota() }
+
+    fun requestAi() {
+        val target = result ?: return
+        if (aiBusy || aiAnswered) return
+        aiBusy = true
+        aiError = null
+        val asked = question.trim()
+        scope.launch {
+            try {
+                val response = repo.aiDivination(target, asked)
+                if (result != target) return@launch
+                aiContent = response.content
+                aiAnswered = true
+                val parts = mutableListOf<String>()
+                response.latencyMs?.let {
+                    parts.add("耗时 " + String.format(Locale.US, "%.1f", it / 1000.0) + " 秒")
+                }
+                response.remaining?.let { parts.add("今日剩余 " + it + " 次") }
+                aiMeta = parts.joinToString(" · ")
+                val limit = response.dailyLimit ?: quota?.dailyLimit ?: 0
+                val left = response.remaining ?: quota?.remaining ?: 0
+                quota = (quota ?: AiQuotaResponse(ok = true)).copy(
+                    configured = true,
+                    dailyLimit = limit,
+                    remaining = left,
+                    used = (limit - left).coerceAtLeast(0)
+                )
+                val recordId = response.recordId ?: 0
+                if (recordId > 0) {
+                    scope.launch {
+                        runCatching { repo.refreshCachedRecord(userId, recordId) }
+                    }
+                }
+            } catch (e: Exception) {
+                if (result == target) aiError = aiErrorOf(e)
+            } finally {
+                aiBusy = false
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -77,6 +153,7 @@ fun CastScreen() {
                             mode = item.key
                             result = null
                             error = null
+                            resetAi()
                         }
                     },
                     label = { Text(item.label) }
@@ -138,6 +215,8 @@ fun CastScreen() {
                 scope.launch {
                     try {
                         result = repo.cast(mode, numbers, question)
+                        resetAi()
+                        refreshQuota()
                     } catch (e: Exception) {
                         error = UiError.from(e)
                     } finally {
@@ -157,6 +236,122 @@ fun CastScreen() {
         result?.let { info ->
             Spacer(Modifier.height(20.dp))
             CastResultCard(info)
+            Spacer(Modifier.height(12.dp))
+            AiSection(
+                quota = quota,
+                quotaChecked = quotaChecked,
+                busy = aiBusy,
+                answered = aiAnswered,
+                content = aiContent,
+                meta = aiMeta,
+                error = aiError,
+                onRequest = { requestAi() }
+            )
+        }
+    }
+}
+
+private fun aiErrorOf(error: Throwable): UiError {
+    if (error is ApiException && error.status == 503) {
+        return UiError(
+            "AI 暂不可用",
+            error.message ?: "管理员尚未配置大模型 API Key",
+            retryable = true
+        )
+    }
+    return UiError.from(error)
+}
+
+@Composable
+private fun AiSection(
+    quota: AiQuotaResponse?,
+    quotaChecked: Boolean,
+    busy: Boolean,
+    answered: Boolean,
+    content: String,
+    meta: String,
+    error: UiError?,
+    onRequest: () -> Unit
+) {
+    val configured = quota?.configured
+    val remaining = quota?.remaining
+    val canRequest = !busy && !answered && configured != false &&
+        (remaining == null || remaining > 0)
+    val quotaText = when {
+        quota == null && !quotaChecked -> "正在查询 AI 额度…"
+        quota == null -> "AI 额度暂不可查，可直接尝试"
+        quota.configured == false -> "管理员尚未配置 AI 解卦，暂不可用"
+        else -> buildString {
+            append("今日剩余 ").append(quota.remaining)
+                .append(" / ").append(quota.dailyLimit).append(" 次")
+            if (quota.minInterval > 0) {
+                append(" · 同一用户约 ").append(quota.minInterval).append(" 秒冷却")
+            }
+        }
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("AI 解卦", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                quotaText,
+                fontSize = 12.sp,
+                color = if (configured == false) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+            Spacer(Modifier.height(10.dp))
+            if (answered) {
+                Text(
+                    "本卦已解，回答见下方",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            } else {
+                Button(
+                    onClick = onRequest,
+                    enabled = canRequest,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (busy) "解卦中…" else "AI 解卦")
+                }
+            }
+            if (error != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    error.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                Text(
+                    error.message,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (error.retryable && !answered) {
+                    TextButton(onClick = onRequest, enabled = !busy) {
+                        Text("重试")
+                    }
+                }
+            }
+            if (content.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(12.dp))
+                SelectionContainer {
+                    Text(content, fontSize = 14.sp)
+                }
+                if (meta.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        meta,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }

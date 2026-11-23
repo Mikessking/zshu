@@ -66,6 +66,23 @@ data class UiError(
             }
             return from(error)
         }
+
+        /** 注册接口的 409/429 需要与登录失败区分，避免误导用户。 */
+        fun register(error: Throwable): UiError {
+            if (error is ApiException) {
+                when {
+                    error.status == 409 -> return UiError(
+                        "注册失败",
+                        error.message ?: "用户名已被使用"
+                    )
+                    error.status == 429 || error.code == "rate_limited" -> return UiError(
+                        "注册太频繁",
+                        error.message ?: "请稍后再试"
+                    )
+                }
+            }
+            return from(error)
+        }
     }
 }
 

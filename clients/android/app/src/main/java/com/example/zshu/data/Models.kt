@@ -22,6 +22,18 @@ data class LoginRequest(
 )
 
 @Serializable
+data class RegisterRequest(
+    val username: String,
+    val password: String
+)
+
+@Serializable
+data class RegisterResponse(
+    val ok: Boolean,
+    val user: User
+)
+
+@Serializable
 data class RefreshRequest(@SerialName("refresh_token") val refreshToken: String)
 
 @Serializable
@@ -93,6 +105,10 @@ data class CastLine(
 
 @Serializable
 data class CastInfo(
+    val time: String? = null,
+    val mode: String? = null,
+    val question: String? = null,
+    val vals: List<Int> = emptyList(),
     val ben: HexagramSummary,
     val hu: HexagramSummary? = null,
     val bian: HexagramSummary? = null,
@@ -103,6 +119,35 @@ data class CastInfo(
     @SerialName("moving_text") val movingText: String? = null,
     val detail: String? = null,
     val tiyong: String? = null,
+    @SerialName("record_id") val recordId: Int? = null
+)
+
+@Serializable
+data class AiQuotaResponse(
+    val ok: Boolean,
+    val configured: Boolean = false,
+    @SerialName("daily_limit") val dailyLimit: Int = 0,
+    val used: Int = 0,
+    val remaining: Int = 0,
+    @SerialName("min_interval") val minInterval: Int = 0
+)
+
+@Serializable
+data class AiDivinationRequest(
+    val time: String,
+    val mode: String,
+    val question: String,
+    val vals: List<Int>,
+    @SerialName("cast_id") val castId: Int? = null
+)
+
+@Serializable
+data class AiDivinationResponse(
+    val ok: Boolean,
+    val content: String,
+    @SerialName("latency_ms") val latencyMs: Long? = null,
+    val remaining: Int? = null,
+    @SerialName("daily_limit") val dailyLimit: Int? = null,
     @SerialName("record_id") val recordId: Int? = null
 )
 

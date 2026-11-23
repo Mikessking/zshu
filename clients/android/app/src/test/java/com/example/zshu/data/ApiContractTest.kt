@@ -45,6 +45,21 @@ class ApiContractTest {
     }
 
     @Test
+    fun registerUsesDocumentedPath() = runBlocking {
+        json("""{"ok":true,"user":{"id":3,"username":"newuser","role":"user"}}""")
+
+        val result = api.register(RegisterRequest(username = "newuser", password = "Passw0rd"))
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/auth/register", request.path)
+        val body = request.body.readUtf8()
+        assertTrue(body.contains("\"username\":\"newuser\""))
+        assertTrue(body.contains("\"password\":\"Passw0rd\""))
+        assertEquals("newuser", result.user.username)
+    }
+
+    @Test
     fun recordAndDeleteUseDocumentedPaths() = runBlocking {
         json(
             """
@@ -85,6 +100,47 @@ class ApiContractTest {
         val revoke = server.takeRequest()
         assertEquals("POST", revoke.method)
         assertEquals("/api/v1/me/sessions/revoke", revoke.path)
+    }
+
+    @Test
+    fun aiEndpointsUseDocumentedPathsAndPayload() = runBlocking {
+        json(
+            """
+            {"ok":true,"configured":true,"daily_limit":5,"used":1,
+            "remaining":4,"min_interval":20}
+            """.trimIndent()
+        )
+        val quota = api.aiQuota()
+        val quotaRequest = server.takeRequest()
+        assertEquals("GET", quotaRequest.method)
+        assertEquals("/api/v1/modules/tianshu/ai/divination/quota", quotaRequest.path)
+        assertTrue(quota.configured)
+        assertEquals(4, quota.remaining)
+        assertEquals(20, quota.minInterval)
+
+        json(
+            """
+            {"ok":true,"content":"AI 回答","latency_ms":1200,
+            "remaining":3,"daily_limit":5,"record_id":12}
+            """.trimIndent()
+        )
+        val answer = api.divination(
+            AiDivinationRequest(
+                time = "2026-11-23 10:00:00",
+                mode = "数字问卦 · 1 / 2",
+                question = "测试",
+                vals = listOf(7, 8, 7, 8, 7, 8),
+                castId = 12
+            )
+        )
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/modules/tianshu/ai/divination", request.path)
+        val body = request.body.readUtf8()
+        assertTrue(body.contains("\"vals\":[7,8,7,8,7,8]"))
+        assertTrue(body.contains("\"cast_id\":12"))
+        assertEquals("AI 回答", answer.content)
+        assertEquals(12, answer.recordId)
     }
 
     @Test

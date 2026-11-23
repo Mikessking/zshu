@@ -63,6 +63,18 @@ class OfflineCacheTest {
     }
 
     @Test
+    fun updateKeepsCursorAndWritesAnalysis() {
+        val cache = OfflineCache.forDirectory(temp.newFolder("cache"))
+        cache.merge(1, listOf(record(1), record(2)), emptyList(), 100L)
+
+        cache.update(1, record(2).copy(analysis = "AI 回答", aiAt = 123L))
+
+        val loaded = cache.load(1)
+        assertEquals("AI 回答", loaded.records.first { it.id == 2 }.analysis)
+        assertEquals(100L, loaded.lastSync)
+    }
+
+    @Test
     fun clearRemovesOnlyTargetUser() {
         val dir = temp.newFolder("cache")
         val cache = OfflineCache.forDirectory(dir)

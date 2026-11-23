@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -8,6 +10,37 @@ plugins {
 fun cfg(name: String, fallback: String): String =
     (project.findProperty(name) as String?)?.takeIf { it.isNotBlank() } ?: fallback
 
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+fun signingValue(name: String): String? =
+    (keystoreProperties.getProperty(name)
+        ?: System.getenv(name)
+        ?: (project.findProperty(name) as String?))
+        ?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = signingValue("ZSHU_RELEASE_STORE_FILE")
+    ?.let { rootProject.file(it) }
+    ?.takeIf { it.isFile }
+val releaseStorePassword = signingValue("ZSHU_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = signingValue("ZSHU_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = signingValue("ZSHU_RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = releaseStoreFile != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+
+if (!hasReleaseSigning) {
+    logger.warn(
+        "Release 未配置签名：复制 clients/android/keystore.properties.example " +
+            "为 keystore.properties 并填写，或通过同名环境变量提供。"
+    )
+}
+
 val cacheDays = cfg("ZSHU_CACHE_DAYS", "7").toLong()
 val cacheTtlSeconds = cacheDays * 86400L
 val cacheMaxBytes = cfg("ZSHU_CACHE_BYTES", "20971520").toLong()
@@ -17,7 +50,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = cfg("ZSHU_ANDROID_APPLICATION_ID", "com.example.zshu")
+        applicationId = cfg("ZSHU_ANDROID_APPLICATION_ID", "xyz.tansx.zshu")
         minSdk = 26
         targetSdk = 35
         versionCode = 1
@@ -32,6 +65,17 @@ android {
 
         manifestPlaceholders["deepLinkScheme"] = cfg("ZSHU_DEEP_LINK_SCHEME", "zshu")
         manifestPlaceholders["linkHost"] = cfg("ZSHU_LINK_HOST", "example.com")
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildFeatures {
@@ -63,6 +107,9 @@ android {
                 "API_BASE_URL",
                 "\"${cfg("ZSHU_API_BASE_URL", "https://example.com")}\""
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

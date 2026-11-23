@@ -117,7 +117,7 @@ fun MainScreen(
     ) { padding ->
         Box(Modifier.padding(padding)) {
             when (tab) {
-                0 -> CastScreen()
+                0 -> CastScreen(userId = user.id)
                 1 -> if (detailId > 0) {
                     RecordDetailScreen(
                         userId = user.id,

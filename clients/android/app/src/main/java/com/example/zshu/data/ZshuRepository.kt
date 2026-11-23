@@ -29,6 +29,14 @@ class ZshuRepository(context: Context = ZshuApp.instance) {
         return result.user
     }
 
+    /** 注册接口不签发会话，注册成功后立即走一次 App 登录。 */
+    suspend fun register(username: String, password: String, deviceId: String): User {
+        call(allowRefresh = false) {
+            api.register(RegisterRequest(username = username, password = password))
+        }
+        return login(username, password, deviceId)
+    }
+
     suspend fun restore(): User? {
         if (!TokenStore.hasToken()) return null
         return call { api.me() }.user
@@ -41,6 +49,45 @@ class ZshuRepository(context: Context = ZshuApp.instance) {
 
     suspend fun cast(mode: String, numbers: List<Int>, question: String): CastInfo =
         call { api.cast(CastRequest(mode = mode, numbers = numbers, question = question)) }.cast
+
+    suspend fun aiQuota(): AiQuotaResponse = call { api.aiQuota() }
+
+    /**
+     * AI 解卦：服务端会把回答写入当前记录（cast_id）或新建记录。
+     * 返回后由界面异步刷新本地缓存，避免回读记录拖慢回答展示。
+     */
+    suspend fun aiDivination(
+        info: CastInfo,
+        question: String
+    ): AiDivinationResponse {
+        val vals = info.vals.ifEmpty {
+            info.lines.sortedBy { it.index }.map { it.value }
+        }
+        if (vals.size != 6) {
+            throw ApiException(0, "bad_cast", "卦象数据不完整，请重新起卦")
+        }
+        return call {
+            api.divination(
+                AiDivinationRequest(
+                    time = info.time.orEmpty(),
+                    mode = info.mode.orEmpty(),
+                    question = question,
+                    vals = vals,
+                    castId = info.recordId?.takeIf { it > 0 }
+                )
+            )
+        }
+    }
+
+    /**
+     * 回读单条记录并写入本地缓存。
+     * 服务端只更新 analysis，不改变 ts，增量同步不会重新带回这条记录。
+     */
+    suspend fun refreshCachedRecord(userId: Int, recordId: Int) {
+        if (recordId <= 0) return
+        val record = call { api.record(recordId) }.record
+        withContext(Dispatchers.IO) { cache.update(userId, record) }
+    }
 
     suspend fun record(id: Int): CastRecord = call { api.record(id) }.record
 

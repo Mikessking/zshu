@@ -17,6 +17,15 @@ class ValidationTest {
     }
 
     @Test
+    fun usernameRulesMatchServer() {
+        assertEquals("请输入用户名", UsernameRules.problem(""))
+        assertEquals("用户名需为 4–20 个字符", UsernameRules.problem("abc"))
+        assertTrue(UsernameRules.problem("1abcd")!!.contains("字母开头"))
+        assertTrue(UsernameRules.problem("ab-cd")!!.contains("只能包含"))
+        assertNull(UsernameRules.problem("user_01"))
+    }
+
+    @Test
     fun lineNamesFollowYarrowConvention() {
         assertEquals("初六", lineName(0, false))
         assertEquals("初九", lineName(0, true))

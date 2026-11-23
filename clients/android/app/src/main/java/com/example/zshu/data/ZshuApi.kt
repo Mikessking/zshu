@@ -12,6 +12,9 @@ interface ZshuApi {
     @POST("api/v1/auth/login")
     suspend fun login(@Body body: LoginRequest): LoginResponse
 
+    @POST("api/v1/auth/register")
+    suspend fun register(@Body body: RegisterRequest): RegisterResponse
+
     @POST("api/v1/auth/refresh")
     suspend fun refresh(@Body body: RefreshRequest): LoginResponse
 
@@ -32,6 +35,12 @@ interface ZshuApi {
 
     @GET("api/v1/modules/tianshu/casts/{id}")
     suspend fun record(@Path("id") id: Int): RecordResponse
+
+    @GET("api/v1/modules/tianshu/ai/divination/quota")
+    suspend fun aiQuota(): AiQuotaResponse
+
+    @POST("api/v1/modules/tianshu/ai/divination")
+    suspend fun divination(@Body body: AiDivinationRequest): AiDivinationResponse
 
     @DELETE("api/v1/modules/tianshu/casts/{id}")
     suspend fun deleteRecord(@Path("id") id: Int): DeleteRecordResponse

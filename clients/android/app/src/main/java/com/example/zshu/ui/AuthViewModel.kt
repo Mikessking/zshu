@@ -22,7 +22,9 @@ data class AuthState(
     val user: User? = null,
     val busy: Boolean = false,
     val offline: Boolean = false,
-    val error: UiError? = null
+    val error: UiError? = null,
+    val registerBusy: Boolean = false,
+    val registerError: UiError? = null
 )
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
@@ -58,6 +60,23 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             } catch (error: Exception) {
                 _state.update {
                     it.copy(busy = false, error = UiError.login(error))
+                }
+            }
+        }
+    }
+
+    fun register(username: String, password: String, deviceId: String) {
+        if (_state.value.registerBusy) return
+        _state.update { it.copy(registerBusy = true, registerError = null) }
+        viewModelScope.launch {
+            try {
+                val user = repo.register(username, password, deviceId)
+                ProfileCache.save(getApplication<Application>(), user)
+                _state.value = AuthState(restoring = false, user = user)
+                syncPushIfOnline(_state.value)
+            } catch (error: Exception) {
+                _state.update {
+                    it.copy(registerBusy = false, registerError = UiError.register(error))
                 }
             }
         }

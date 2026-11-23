@@ -29,16 +29,32 @@ import androidx.compose.ui.unit.sp
 fun LoginScreen(
     busy: Boolean,
     error: UiError?,
-    onLogin: (String, String) -> Unit
+    onLogin: (String, String) -> Unit,
+    registerBusy: Boolean = false,
+    registerError: UiError? = null,
+    onRegister: (String, String) -> Unit = { _, _ -> }
 ) {
     var username by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var showRecovery by rememberSaveable { mutableStateOf(false) }
+    var showRegister by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = showRecovery) { showRecovery = false }
+    BackHandler(enabled = showRecovery || showRegister) {
+        showRecovery = false
+        showRegister = false
+    }
 
     if (showRecovery) {
         RecoveryScreen(onBack = { showRecovery = false })
+        return
+    }
+    if (showRegister) {
+        RegisterScreen(
+            busy = registerBusy,
+            error = registerError,
+            onBack = { showRegister = false },
+            onRegister = onRegister
+        )
         return
     }
 
@@ -93,6 +109,9 @@ fun LoginScreen(
         }
         TextButton(onClick = { showRecovery = true }) {
             Text("忘记密码？")
+        }
+        TextButton(onClick = { showRegister = true }) {
+            Text("没有账号？注册")
         }
     }
 }

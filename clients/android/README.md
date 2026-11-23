@@ -31,7 +31,7 @@ chmod +x gradlew
 ./gradlew :app:assembleDebug
 ```
 
-> 本机已完成首次构建：`app/build/outputs/apk/debug/app-debug.apk`，并通过 14 个单元测试。
+> 本机已完成首次构建：`app/build/outputs/apk/debug/app-debug.apk`，并通过 32 个单元测试。
 
 ## 2. 必填配置
 
@@ -41,7 +41,7 @@ chmod +x gradlew
 |---|---|---|
 | `ZSHU_API_BASE_URL` | `https://www.tansx.xyz` | Release 使用的 HTTPS 后端地址 |
 | `ZSHU_DEBUG_API_BASE_URL` | `http://127.0.0.1:8787` | Debug 默认地址，配合 `adb reverse`；模拟器可改 `http://10.0.2.2:8787` |
-| `ZSHU_ANDROID_APPLICATION_ID` | `com.example.zshu` | Android 包名；需与服务端 `ZSHU_ANDROID_PACKAGE` 一致 |
+| `ZSHU_ANDROID_APPLICATION_ID` | `xyz.tansx.zshu` | 正式 applicationId；需与服务端 `ZSHU_ANDROID_PACKAGE` 一致 |
 | `ZSHU_DEEP_LINK_SCHEME` | `zshu` | 自定义深链 scheme |
 | `ZSHU_LINK_HOST` | `www.tansx.xyz` | App Links 域名，需与服务端 `ZSHU_UNIVERSAL_LINK_HOST` 一致 |
 | `ZSHU_CACHE_DAYS` | `7` | 离线缓存有效期（天） |
@@ -68,7 +68,7 @@ chmod +x gradlew
 服务端需要设置：
 
 ```env
-ZSHU_ANDROID_PACKAGE=com.example.zshu
+ZSHU_ANDROID_PACKAGE=xyz.tansx.zshu
 ZSHU_ANDROID_SHA256=AA:BB:...:FF
 ```
 
@@ -85,8 +85,8 @@ keytool -list -v -keystore ~/.android/debug.keystore \
 真机连接后检查验证状态：
 
 ```bash
-adb shell pm get-app-links com.example.zshu
-adb shell pm verify-app-links --re-verify com.example.zshu
+adb shell pm get-app-links xyz.tansx.zshu
+adb shell pm verify-app-links --re-verify xyz.tansx.zshu
 ```
 
 App Links 必须通过公网 HTTPS 才能被 Android 真正验证；本地 debug 只能测试
@@ -159,12 +159,12 @@ cd clients/android
 当前覆盖：
 
 - `SessionRefresherTest`：并发 401 只刷新一次、已刷新跳过、刷新令牌缺失、刷新令牌被拒、断网保留令牌；
-- `OfflineCacheTest`：删除墓碑、去重排序、200 条上限、7 天过期、按用户清理；
-- `UiErrorTest`：426/403/429/网络错误/登录失败/会话过期的提示映射；
-- `CastModelTest`：按服务端真实响应校验本卦/互卦/变卦/错卦/综卦、六爻与 `record_id` 解析；
+- `OfflineCacheTest`：删除墓碑、去重排序、200 条上限、7 天过期、按用户清理、AI 回答写回；
+- `UiErrorTest`：426/403/429/网络错误/登录失败/注册冲突/会话过期的提示映射；
+- `CastModelTest`：按服务端真实响应校验本卦/互卦/变卦/错卦/综卦、六爻、时间/起卦方式/`vals` 与 `record_id` 解析；
 - `AccountModelsTest`：设备列表、偏好、单条记录与 App 配置解析；
-- `ValidationTest`：密码规则、爻名、`vals` 解析与相对链接拼接；
-- `ApiContractTest`：MockWebServer 校验记录详情/删除、设备、偏好与配置的路径、方法与请求体。
+- `ValidationTest`：用户名规则、密码规则、爻名、`vals` 解析与相对链接拼接；
+- `ApiContractTest`：MockWebServer 校验注册、记录详情/删除、设备、偏好、配置与 AI 额度/解卦的路径、方法与请求体。
 
 Compose 仪器测试（需连接模拟器或真机）：
 
@@ -177,23 +177,59 @@ Compose 仪器测试（需连接模拟器或真机）：
 ## 12. 账号与记录功能
 
 - 记录页点击任意一条进入详情：卦名、时间、问题、六爻（由 `vals` 还原）、动爻与 AI 解卦文本。
+- 起卦结果下方提供“AI 解卦”：显示每日剩余额度与冷却提示，生成中/失败状态可见；回答会自动写入服务端记录并同步本地缓存，同一卦不会重复扣额度。
 - 详情页可删除单条记录，服务端删除成功后会同步清理本机离线缓存。
 - 我的页提供：修改密码、登录设备、偏好设置、关于、注销账号、退出登录。
 - 修改密码成功后服务端会作废旧会话，App 自动保存响应的新 Token，当前设备不掉线。
 - 登录设备页可单独下线某台设备或“退出其他设备”，当前设备始终保留。
 - 偏好设置支持主题（跟随系统/浅色/深色）、默认起卦方式与通知偏好；主题本地立即生效，服务端 `/me/preferences` 作为跨设备副本。
-- 登录页提供“忘记密码？”入口，提交找回申请；管理员核实后重置，不会自动改密。
+- 登录页提供“忘记密码？”与“没有账号？注册”入口；注册页校验用户名、密码一致性与条款勾选，注册成功后自动登录。
 - 注销账号需输入当前密码与 `DELETE` 确认，成功后清空 Token、离线缓存和用户缓存并回到登录页。
 - 关于页展示客户端版本、服务端最新版本与隐私政策/条款/支持链接。
 
 ## 13. 服务端依赖与遗留项
 
-以下能力客户端已预留入口或仅需配置，需要服务端或运营材料才能完整启用：
+以下能力仍需服务端配置或运营材料才能完整启用；其中 AI 解卦客户端已实现，只差服务端 API Key。
 
 | 项 | 依赖 | 接口 / 配置 |
 |---|---|---|
-| AI 解卦 | 服务端配置大模型 API Key | `GET /api/v1/modules/tianshu/ai/divination/quota`、`POST /api/v1/modules/tianshu/ai/divination`；未配置时返回 503 |
+| AI 解卦 | 服务端配置大模型 API Key | 客户端已完成：`GET /api/v1/modules/tianshu/ai/divination/quota`、`POST /api/v1/modules/tianshu/ai/divination`；未配置时返回 503 |
 | App Links 校验 | 公网 HTTPS + 签名指纹 | 服务端 `ZSHU_ANDROID_PACKAGE`、`ZSHU_ANDROID_SHA256`；`/.well-known/assetlinks.json` |
 | FCM 推送实测 | `google-services.json` + 服务端 FCM 服务账号 | 客户端 `clients/android/app/google-services.json`；服务端 `FCM_SERVICE_ACCOUNT` |
-| Release 打包 | 正式 keystore | `ZSHU_API_BASE_URL`、签名配置；当前仅 Debug 可用 |
+| Release 打包 | 正式 keystore | 签名配置已接入并构建通过；applicationId 已设为 `xyz.tansx.zshu`；本地 keystore 在 `clients/android/keystore/`，必须备份；需同步服务端 App Links / FCM |
 | 应用图标 | 设计稿 | 已加入占位自适应图标（`res/mipmap-anydpi-v26`），可替换为正式素材 |
+
+## 14. Release 签名与构建
+
+签名参数从 `clients/android/keystore.properties` 读取，也可用同名环境变量或 `-P` 参数覆盖：
+
+```properties
+ZSHU_RELEASE_STORE_FILE=keystore/zshu-release.jks
+ZSHU_RELEASE_STORE_PASSWORD=******
+ZSHU_RELEASE_KEY_ALIAS=zshu
+ZSHU_RELEASE_KEY_PASSWORD=******
+```
+
+首次配置可复制 `keystore.properties.example`。该文件与 `keystore/` 目录已加入 `.gitignore`，不会提交到仓库。
+
+本机已生成一套 Release 密钥并完成签名构建：
+
+```powershell
+cd clients/android
+.\gradlew.bat assembleRelease bundleRelease
+```
+
+产物：
+
+- `app/build/outputs/apk/release/app-release.apk`
+- `app/build/outputs/bundle/release/app-release.aab`
+
+**请立即备份 `clients/android/keystore/zshu-release.jks` 与 `keystore.properties`。** 正式发布后一旦丢失密钥，将无法再向应用商店更新同一应用。
+
+当前签名证书 SHA-256：
+
+```text
+1F:18:61:07:34:BD:4E:AB:50:61:0E:0D:3C:49:7E:40:91:CF:BE:F5:59:4A:99:03:63:2D:ED:5C:A5:9C:09:51
+```
+
+将上面的指纹与包名 `xyz.tansx.zshu` 写入服务端 `ZSHU_ANDROID_SHA256`、`ZSHU_ANDROID_PACKAGE` 后，App Links 才能在正式包上通过校验。Firebase 的 `google-services.json` 也需要使用同一个包名。

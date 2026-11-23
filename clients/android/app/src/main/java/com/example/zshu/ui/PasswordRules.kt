@@ -12,3 +12,15 @@ object PasswordRules {
         else -> null
     }
 }
+
+/** 与服务端 users.validate_username 保持一致的客户端预校验。 */
+object UsernameRules {
+    private val pattern = Regex("^[A-Za-z][A-Za-z0-9_]{3,19}$")
+
+    fun problem(username: String): String? = when {
+        username.isBlank() -> "请输入用户名"
+        username.length !in 4..20 -> "用户名需为 4–20 个字符"
+        !pattern.matches(username) -> "用户名需以字母开头，且只能包含字母、数字和下划线"
+        else -> null
+    }
+}

@@ -63,10 +63,16 @@ class MainActivity : ComponentActivity() {
             }
             state.user == null -> LoginScreen(
                 busy = state.busy,
-                error = state.error
-            ) { username, password ->
-                authViewModel.login(username, password, deviceId())
-            }
+                error = state.error,
+                onLogin = { username, password ->
+                    authViewModel.login(username, password, deviceId())
+                },
+                registerBusy = state.registerBusy,
+                registerError = state.registerError,
+                onRegister = { username, password ->
+                    authViewModel.register(username, password, deviceId())
+                }
+            )
             else -> MainScreen(
                 user = state.user!!,
                 deviceId = deviceId(),

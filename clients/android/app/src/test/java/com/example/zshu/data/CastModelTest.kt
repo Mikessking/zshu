@@ -47,6 +47,10 @@ class CastModelTest {
         val response = json.decodeFromString(CastResponse.serializer(), sample)
 
         assertEquals("天水讼", response.cast.ben.name)
+        assertEquals("2026-11-22 17:25:32", response.cast.time)
+        assertEquals("数字问卦 · 137 / 246", response.cast.mode)
+        assertEquals("e2e_check", response.cast.question)
+        assertEquals(listOf(8, 7, 8, 7, 9, 7), response.cast.vals)
         assertEquals("风火家人", response.cast.hu?.name)
         assertEquals("火水未济", response.cast.bian?.name)
         assertEquals("地雷复", response.cast.cuo?.name)

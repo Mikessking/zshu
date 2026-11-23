@@ -75,6 +75,12 @@ class OfflineCache private constructor(private val dir: File) {
         file(userId).delete()
     }
 
+    /** 单条记录更新（如 AI 回答写回）并保持同步游标不变。 */
+    fun update(userId: Int, record: CastRecord): Stored {
+        val current = load(userId)
+        return merge(userId, listOf(record), emptyList(), current.lastSync)
+    }
+
     /** 删除单条记录并立即落盘；返回合并后的缓存。 */
     fun remove(userId: Int, recordId: Int): Stored {
         val current = load(userId)

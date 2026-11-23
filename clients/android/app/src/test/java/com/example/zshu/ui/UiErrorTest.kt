@@ -37,6 +37,20 @@ class UiErrorTest {
     }
 
     @Test
+    fun registerConflictAndRateLimitHaveFriendlyTitles() {
+        val conflict = UiError.register(
+            ApiException(409, "conflict", "用户名已被使用")
+        )
+        val limited = UiError.register(
+            ApiException(429, "rate_limited", "注册过于频繁")
+        )
+
+        assertEquals("注册失败", conflict.title)
+        assertEquals("用户名已被使用", conflict.message)
+        assertEquals("注册太频繁", limited.title)
+    }
+
+    @Test
     fun sessionExpiredIsDistinctFromLoginFailure() {
         val error = UiError.from(SessionExpiredException())
 
