@@ -1,6 +1,7 @@
 package com.example.zshu.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,6 +40,7 @@ fun MainScreen(
     user: User,
     deviceId: String,
     offline: Boolean,
+    error: UiError?,
     onRetry: () -> Unit,
     onLogout: () -> Unit,
     onAccountDeleted: () -> Unit
@@ -68,28 +70,32 @@ fun MainScreen(
 
     Scaffold(
         topBar = {
-            if (offline) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            Column {
+                if (offline) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "离线模式：显示本机缓存",
-                            modifier = Modifier.weight(1f),
-                            fontSize = 13.sp
-                        )
-                        TextButton(onClick = onRetry) {
-                            Text("重试")
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "离线模式：显示本机缓存",
+                                modifier = Modifier.weight(1f),
+                                fontSize = 13.sp
+                            )
+                            TextButton(onClick = onRetry) {
+                                Text("重试")
+                            }
                         }
                     }
                 }
+                // 已登录状态下的错误（如退出登录失败）复用现有错误提示组件。
+                ErrorNotice(error, onRetry = onLogout)
             }
         },
         bottomBar = {

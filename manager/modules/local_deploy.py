@@ -18,9 +18,13 @@ def validate():
         return False, "监听端口必须是数字", config
     if not (1 <= port <= 65535):
         return False, "监听端口需在 1–65535 之间", config
-    env = services.build_environment({})
-    if not env.get("files_ok", True):
-        return False, "必需文件缺失：" + "、".join(env.get("missing_files") or []), config
+    # 只做轻量文件检查，避免在 Tk 主线程同步执行 schtasks/netsh。
+    missing = [
+        name for name in services.REQUIRED_FILES
+        if not (services.BASE_DIR / name).exists()
+    ]
+    if missing:
+        return False, "必需文件缺失：" + "、".join(missing), config
     return True, "", config
 
 
@@ -31,21 +35,20 @@ def deploy(app):
         return False
     config["mode"] = "local"
     config["enabled"] = False
-    try:
-        services.save_network(config)
-    except Exception as exc:
-        messagebox.showerror("保存运行模式失败", str(exc), parent=app.root)
-        return False
+    old_port = services.service_port()
+    old_pids = services.running_service_pids(old_port)
 
     def task():
+        ok_config, config_message, _saved = services.reconfigure_network(
+            config, old_port, old_pids
+        )
+        if not ok_config:
+            return False, config_message
         try:
             services.process_control.remove_legacy_nginx_tasks()
             services.process_control.stop_legacy_nginx()
         except Exception:
             pass
-        snap = services.core.local_snapshot()
-        if snap.get("pids"):
-            services.core.stop_service(snap.get("pids"))
         return services.core.start_service()
 
     app.run_async(task, "本地部署")

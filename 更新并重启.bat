@@ -39,10 +39,21 @@ if errorlevel 1 (
 
 echo.
 echo [2/3] 正在停止服务...
-schtasks /End /TN TianshuWeb >nul 2>nul
+set "TASK="
+for /f "usebackq delims=" %%T in (`python -c "import json,pathlib; p=pathlib.Path('runtime/service_config.json'); print(json.loads(p.read_text(encoding='utf-8-sig')).get('task','') if p.exists() else '')"`) do set "TASK=%%T"
+if not defined TASK set "TASK=TianshuWeb"
+schtasks /End /TN "%TASK%" >nul 2>nul
+if errorlevel 1 echo [警告] 停止任务 %TASK% 失败（可能未注册或权限不足）。
 
 echo [3/3] 正在启动服务...
-schtasks /Run /TN TianshuWeb >nul 2>nul
+schtasks /Run /TN "%TASK%" >nul 2>nul
+if errorlevel 1 (
+    echo [错误] 启动任务 %TASK% 失败。
+    echo 请打开「综合管理器」检查部署状态，或重新运行公网部署。
+    echo.
+    pause
+    exit /b 1
+)
 
 timeout /t 2 >nul
 echo.

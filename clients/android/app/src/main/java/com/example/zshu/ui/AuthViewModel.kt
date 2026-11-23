@@ -35,7 +35,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             SessionEvents.expired.collect {
+                val userId = _state.value.user?.id
                 ProfileCache.clear(getApplication<Application>())
+                if (userId != null) {
+                    // 会话已失效且没有可用 Token，只清本地缓存，不再调用需要认证的推送注销。
+                    runCatching { repo.clearCache(userId) }
+                }
                 _state.value = AuthState(
                     restoring = false,
                     error = UiError("登录已过期", "请重新登录")
@@ -83,13 +88,30 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logout() {
+        if (_state.value.busy) return
         val userId = _state.value.user?.id
+        _state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            // 先解绑推送，再清 Token；失败不阻塞退出。
+            // 先解绑推送（此时 Token 仍有效），再请求服务端退出。
             runCatching {
                 PushHelper.unregisterStoredToken(getApplication<Application>())
             }
-            repo.logout()
+            val success = try {
+                repo.logout()
+            } catch (error: Exception) {
+                // 网络不可用：保持登录状态，只提示错误。
+                _state.update { it.copy(busy = false, error = logoutError(error)) }
+                return@launch
+            }
+            if (!success) {
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        error = UiError("退出失败", "服务端未确认退出，请稍后重试", retryable = true)
+                    )
+                }
+                return@launch
+            }
             if (userId != null) {
                 runCatching { repo.clearCache(userId) }
             }
@@ -136,6 +158,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             }
         } catch (error: SessionExpiredException) {
             ProfileCache.clear(application)
+            cached?.id?.let { userId -> runCatching { repo.clearCache(userId) } }
             AuthState(restoring = false, error = UiError.from(error))
         } catch (error: ApiException) {
             if ((error.status == 0 || error.code == "network_error") && cached != null) {
@@ -156,5 +179,16 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 PushHelper.syncStoredToken(getApplication<Application>())
             }
         }
+    }
+
+    private fun logoutError(error: Throwable): UiError {
+        if (error is ApiException && (error.status == 0 || error.code == "network_error")) {
+            return UiError(
+                "网络不可用",
+                "网络不可用，未能退出登录，请联网后重试",
+                retryable = true
+            )
+        }
+        return UiError("退出失败", error.message ?: "未能退出登录，请稍后重试", retryable = true)
     }
 }

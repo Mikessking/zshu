@@ -26,6 +26,14 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle("我的")
+            .alert("操作失败", isPresented: Binding(
+                get: { auth.errorMessage != nil },
+                set: { if !$0 { auth.errorMessage = nil } }
+            )) {
+                Button("好", role: .cancel) {}
+            } message: {
+                Text(auth.errorMessage ?? "")
+            }
         }
     }
 }

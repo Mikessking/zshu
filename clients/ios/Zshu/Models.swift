@@ -38,8 +38,23 @@ struct SyncResponse: Codable {
     let has_more: Bool
 }
 
+/// 服务端起卦返回的本卦摘要：`ben` 内的字段可能随版本增减，全部按可选解析。
+struct HexagramSummary: Codable {
+    let name: String?
+    let meaning: String?
+    let bin: String?
+    let orderNo: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case meaning
+        case bin
+        case orderNo = "order_no"
+    }
+}
+
 struct CastInfo: Codable {
-    let name: String
+    let ben: HexagramSummary
     let detail: String?
     let tiyong: String?
 }

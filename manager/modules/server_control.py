@@ -29,9 +29,10 @@ def start_local():
 
 def stop():
     snap = services.core.local_snapshot()
-    if not snap.get("running"):
+    pids = set(snap.get("pids") or set())
+    pids.update(services.core.find_server_pids() or set())
+    if not pids:
         return True, "服务当前未运行。"
-    pids = snap.get("pids") or services.core.find_server_pids()
     return services.core.stop_service(pids)
 
 

@@ -46,12 +46,35 @@ final class AuthStore: ObservableObject {
         persist(result)
         user = result.user
         errorMessage = nil
+        // 登录前已拿到的 APNs 令牌在此时补传。
+        await PushManager.shared.syncStoredToken()
     }
 
+    /// 退出登录：先解绑推送，再让服务端作废会话；失败时保留登录态并提示。
     func logout() async {
-        await APIClient.shared.logout(all: false)
+        await PushManager.shared.unregister()
+        do {
+            try await APIClient.shared.logout(all: false)
+        } catch let error as APIError where error.code == "unauthorized" {
+            // 会话已在服务端失效，直接清理本地，避免停留在“已登录但无令牌”的状态。
+            await finishLogout()
+            return
+        } catch {
+            errorMessage = "退出登录失败：\(error.localizedDescription)"
+            return
+        }
+        await finishLogout()
+    }
+
+    private func finishLogout() async {
+        let userId = user?.id
         clearTokens()
         user = nil
+        errorMessage = nil
+        // 推送令牌保留在本地，下次登录后由 syncStoredToken 重新登记。
+        if let userId {
+            await OfflineCache.shared.clear(userId: userId)
+        }
     }
 
     private func persist(_ result: LoginResponse) {

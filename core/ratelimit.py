@@ -35,9 +35,22 @@ _LOCK = threading.Lock()
 
 
 def _trim(store: dict, max_size: int) -> None:
-    if len(store) > max_size:
-        for key in list(store)[:1000]:
-            store.pop(key, None)
+    """超过容量时淘汰最久未活跃的键，避免攻击者用新 IP 挤掉仍有效的限流。"""
+    if len(store) <= max_size:
+        return
+
+    def latest(item):
+        value = item[1]
+        if isinstance(value, list):
+            return value[-1] if value else 0
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return 0
+
+    remove = len(store) - max_size
+    for key, _value in sorted(store.items(), key=latest)[:remove]:
+        store.pop(key, None)
 
 
 def login_allowed(ip: str, username: str = "") -> bool:

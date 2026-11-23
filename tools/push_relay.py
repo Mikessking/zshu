@@ -30,6 +30,7 @@ import os
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -145,6 +146,17 @@ def _apns_jwt() -> str:
     return token
 
 
+class ProviderError(RuntimeError):
+    """APNs/FCM 返回的错误；permanent 表示设备令牌已失效。"""
+
+    def __init__(self, provider: str, status: int, code: str, message: str, permanent: bool):
+        super().__init__(message)
+        self.provider = provider
+        self.status = int(status or 0)
+        self.code = str(code or "")
+        self.permanent = bool(permanent)
+
+
 def _send_apns(token: str, message: dict) -> None:
     if not apns_ready():
         raise ImportError("APNs 未配置（需要 APNS_KEY_PATH / KEY_ID / TEAM_ID / TOPIC）")
@@ -164,7 +176,24 @@ def _send_apns(token: str, message: dict) -> None:
             headers=headers,
         )
     if response.status_code != 200:
-        raise RuntimeError("APNs " + str(response.status_code) + " " + response.text[:200])
+        try:
+            payload = response.json()
+        except Exception:
+            payload = {}
+        reason = str(payload.get("reason") or "")
+        permanent = response.status_code in (400, 410) and reason in (
+            "BadDeviceToken",
+            "DeviceTokenNotForTopic",
+            "Unregistered",
+            "ExpiredToken",
+        )
+        raise ProviderError(
+            "apns",
+            response.status_code,
+            reason or "apns_error",
+            response.text[:200],
+            permanent,
+        )
 
 
 def _fcm_credentials() -> dict:
@@ -239,9 +268,23 @@ def _send_fcm(token: str, message: dict) -> None:
         },
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=10) as response:
-        if response.status >= 300:
-            raise RuntimeError("FCM 返回 " + str(response.status))
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            if response.status >= 300:
+                raise RuntimeError("FCM 返回 " + str(response.status))
+    except urllib.error.HTTPError as exc:
+        raw = exc.read(4000).decode("utf-8", "replace")
+        try:
+            payload = json.loads(raw)
+        except Exception:
+            payload = {}
+        error = payload.get("error") if isinstance(payload.get("error"), dict) else {}
+        code = str(error.get("status") or error.get("message") or "fcm_error")
+        permanent = exc.code == 404 or (
+            exc.code == 400
+            and code.upper() in ("INVALID_ARGUMENT", "UNREGISTERED", "NOT_FOUND")
+        )
+        raise ProviderError("fcm", exc.code, code, raw[:200], permanent) from exc
 
 
 def deliver(message: dict) -> dict:
@@ -311,6 +354,17 @@ class RelayHandler(BaseHTTPRequestHandler):
             return
         except ImportError as exc:
             self._json(503, {"ok": False, "error": str(exc), "code": "service_unavailable"})
+            return
+        except ProviderError as exc:
+            self._json(502, {
+                "ok": False,
+                "error": str(exc)[:200],
+                "code": "upstream_error",
+                "provider": exc.provider,
+                "provider_status": exc.status,
+                "provider_code": exc.code,
+                "permanent": exc.permanent,
+            })
             return
         except Exception as exc:
             self._json(502, {"ok": False, "error": str(exc)[:200], "code": "upstream_error"})

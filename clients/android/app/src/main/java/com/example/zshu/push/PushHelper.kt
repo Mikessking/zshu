@@ -61,11 +61,17 @@ object PushHelper {
         runCatching { ZshuRepository(context).unregisterPush(token) }
     }
 
-    /** FCM 令牌轮换：先保存；已登录则立即更新服务端。 */
+    /** FCM 令牌轮换：先保存；已登录则先注销旧令牌，再注册新令牌。 */
     fun onNewToken(context: Context, token: String) {
+        val previous = PushTokenStore.token(context)
         PushTokenStore.saveToken(context, token)
+        if (previous == token) return
         if (!TokenStore.hasToken()) return
         CoroutineScope(Dispatchers.IO).launch {
+            // 先解绑旧令牌，避免服务端永久残留无法投递的旧令牌。
+            if (!previous.isNullOrBlank()) {
+                runCatching { ZshuRepository(context).unregisterPush(previous) }
+            }
             runCatching {
                 ZshuRepository(context).registerPush(token, PushTokenStore.deviceId(context))
             }

@@ -265,6 +265,19 @@ def register_user(username: str, password: str) -> dict:
     validate_username(username)
     validate_password(password)
 
+    # 超管用户名由独立凭证库管理，普通注册不得占用，否则会产生永远无法登录的账号。
+    try:
+        vault_info = admin_vault.status()
+    except Exception:
+        vault_info = {}
+    vault_name = str(vault_info.get("username") or "")
+    if (
+        vault_info.get("configured")
+        and vault_name
+        and username.lower() == vault_name.lower()
+    ):
+        raise AuthError("用户名已被使用", 409)
+
     salt = secrets.token_hex(16)
     password_hash = _hash_password(password, salt, PBKDF2_ITERATIONS)
     password_enc = encrypt_password(password)
@@ -532,6 +545,12 @@ def reset_user_password(user_id: int):
             (password_hash, salt, PBKDF2_ITERATIONS, password_enc, user_id),
         )
     sessions.delete_for_user(user_id)
+    try:
+        from core.notify import push
+
+        push.unregister_user_devices(user_id)
+    except Exception:
+        pass
     return row["username"], temporary
 
 

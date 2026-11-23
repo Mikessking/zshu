@@ -269,8 +269,16 @@ class ModeTab:
             config["enabled"] = False
             title = "切换到本地模式"
 
+        old_port = service_port()
+        old_pids = running_service_pids(old_port)
+
         def task():
-            save_network(config)
+            ok_config, config_message, saved = reconfigure_network(
+                config, old_port, old_pids
+            )
+            if not ok_config:
+                return False, config_message
+            config.update(saved or {})
             if mode == "local":
                 try:
                     process_control.remove_legacy_nginx_tasks()
@@ -296,9 +304,6 @@ class ModeTab:
                     "已切换到本地测试模式。\n"
                     "服务只监听 127.0.0.1，使用 HTTP，不对公网开放。"
                 )
-            snapshot = core.local_snapshot()
-            if snapshot.get("pids"):
-                core.stop_service(snapshot.get("pids"))
             ok, start_message = start_service_best()
             self.pending_net_refresh = True
             return ok, message + "\n" + start_message

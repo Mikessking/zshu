@@ -5,7 +5,6 @@
 避免前端伪造卦名或提示词。纯函数，无数据库依赖。
 """
 
-import re
 from datetime import datetime, timedelta, timezone
 
 BEIJING_TZ = timezone(timedelta(hours=8))
@@ -367,12 +366,3 @@ def build_cast(data: dict) -> dict:
             + values["order_no"] + " 卦 · 动爻 " + values["moving"]
         ),
     }
-
-
-def render_prompt(template: str, values: dict) -> str:
-    return re.sub(
-        r"\{([a-z_]+)\}",
-        lambda match: str(values[match.group(1)])
-        if match.group(1) in values else match.group(0),
-        template,
-    )

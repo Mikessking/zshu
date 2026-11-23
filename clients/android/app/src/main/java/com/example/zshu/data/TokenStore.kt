@@ -39,14 +39,15 @@ object TokenStore {
         }
 
     fun save(accessToken: String, refreshToken: String) {
+        // 刷新令牌轮换后必须同步落盘，避免进程被杀导致新 Token 丢失。
         prefs.edit()
             .putString(KEY_ACCESS, accessToken)
             .putString(KEY_REFRESH, refreshToken)
-            .apply()
+            .commit()
     }
 
     fun clear() {
-        prefs.edit().clear().apply()
+        prefs.edit().clear().commit()
     }
 
     fun hasToken(): Boolean = !access.isNullOrBlank()

@@ -78,13 +78,25 @@ DEFAULT_LLM_CONFIG = {
 }
 
 
-def connect():
+_INITIALIZED = set()
+
+
+def ensure_db() -> None:
+    """每个进程只执行一次建表，避免每次连接都做 DDL。"""
+    key = str(config.DB_PATH)
+    if key in _INITIALIZED:
+        return
     config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = dbutil.connect(config.DB_PATH, timeout=5)
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
-    )
-    return conn
+    with dbutil.connect(config.DB_PATH, timeout=5) as conn:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+    _INITIALIZED.add(key)
+
+
+def connect():
+    ensure_db()
+    return dbutil.connect(config.DB_PATH, timeout=5)
 
 
 def load_setting(key: str):
@@ -149,6 +161,14 @@ def clean_api_key(value) -> str:
     return text[:400]
 
 
+def _normalize_stored_api_key(value) -> str:
+    """规范化已落盘的 API Key；DPAPI 密文不做截断或字符清洗。"""
+    text = "" if value is None else str(value).strip()
+    if text.startswith(API_KEY_PREFIX):
+        return text
+    return clean_api_key(text)
+
+
 def _protect_api_key(value: str) -> str:
     """API Key 使用 DPAPI 加密后落盘；失败时拒绝保存明文。"""
     if not value:
@@ -186,12 +206,12 @@ def load_llm_config() -> dict:
                 for key in llm:
                     if key in data:
                         llm[key] = (
-                            _unprotect_api_key(clean_api_key(data[key]))
+                            _unprotect_api_key(_normalize_stored_api_key(data[key]))
                             if key == "api_key"
                             else clean(data[key], 300)
                         )
                 # 旧版明文 Key 首次读取时自动迁移为 DPAPI 密文。
-                stored_key = clean_api_key(data.get("api_key"))
+                stored_key = _normalize_stored_api_key(data.get("api_key"))
                 if stored_key and not stored_key.startswith(API_KEY_PREFIX):
                     try:
                         data["api_key"] = _protect_api_key(stored_key)
@@ -205,7 +225,7 @@ def load_llm_config() -> dict:
 
 def save_llm_config(llm: dict) -> None:
     data = dict(llm or {})
-    data["api_key"] = _protect_api_key(clean_api_key(data.get("api_key")))
+    data["api_key"] = _protect_api_key(_normalize_stored_api_key(data.get("api_key")))
     save_setting("llm_config", json.dumps(data, ensure_ascii=False))
     save_setting("llm_saved_at", str(int(time.time())))
 
@@ -253,7 +273,7 @@ def normalize_llm_config(data) -> dict:
     if not model:
         raise ValueError("请填写模型名称")
 
-    api_key = clean_api_key(data.get("api_key"))
+    api_key = _normalize_stored_api_key(data.get("api_key"))
     if api_key and provider == "deepseek" and not re.match(r"^sk-[A-Za-z0-9]{20,}$", api_key):
         raise ValueError("DeepSeek API Key 格式不正确，应以 sk- 开头且不含空格或隐藏字符")
     return {

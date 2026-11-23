@@ -24,6 +24,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     private val _state = MutableStateFlow(HistoryState())
     val state: StateFlow<HistoryState> = _state.asStateFlow()
     private var userId: Int? = null
+    private var loading = false
 
     /** 每次进入记录页都重新读缓存并增量同步，确保删除后的列表立即一致。 */
     fun start(userId: Int) {
@@ -32,14 +33,18 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refresh() {
+        if (loading) return
         userId?.let { load(it) }
     }
 
     private fun load(userId: Int) {
+        // 防重入：连续点击刷新时不叠加并发同步请求。
+        if (loading) return
+        loading = true
         viewModelScope.launch {
-            val cached = repo.loadCache(userId)
-            _state.value = HistoryState(records = cached.records, loading = true)
             try {
+                val cached = repo.loadCache(userId)
+                _state.value = HistoryState(records = cached.records, loading = true)
                 val synced = repo.sync(userId)
                 _state.value = HistoryState(records = synced.records)
             } catch (error: Exception) {
@@ -53,6 +58,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                         error = if (network && it.records.isNotEmpty()) null else uiError
                     )
                 }
+            } finally {
+                loading = false
             }
         }
     }

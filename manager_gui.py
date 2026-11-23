@@ -11,7 +11,8 @@ try:
     from manager.app import main
 except ModuleNotFoundError as exc:
     if exc.name == "tkinter":
-        print("当前 Python 未安装 tkinter，无法打开图形界面。")
+        if sys.stdout is not None:
+            print("当前 Python 未安装 tkinter，无法打开图形界面。")
         sys.exit(1)
     raise
 

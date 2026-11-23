@@ -65,18 +65,16 @@ def deploy(app):
 
     old_port = services.service_port()
     old_pids = services.running_service_pids(old_port)
-    try:
-        services.save_network(config)
-        app.pending_net_refresh = True
-    except Exception as exc:
-        messagebox.showerror("保存公网配置失败", str(exc), parent=app.root)
-        return False
 
     def task():
         messages = []
-        ok_stop, stop_message = services.stop_service_for_reconfigure(old_port, old_pids)
-        if not ok_stop:
-            return False, "旧服务停止失败：" + stop_message
+        ok_config, config_message, saved = services.reconfigure_network(
+            config, old_port, old_pids
+        )
+        if not ok_config:
+            return False, config_message
+        config.update(saved or {})
+        app.pending_net_refresh = True
         ports = [services.service_port()]
         try:
             public_port = int(config.get("port") or services.service_port())

@@ -5,6 +5,7 @@
 - client：web / app，便于后续 App 化区分终端。
 - device_id：App 设备标识，可为空。
 - refresh_hash：App 刷新令牌的哈希，只存哈希不存明文。
+- refresh_expires_at：刷新令牌过期时间；访问令牌仍按 expires_at 的 7 天校验。
 """
 
 import hashlib
@@ -24,7 +25,7 @@ def connect():
 
 
 def init_db() -> None:
-    """建表并补齐 client / device_id / refresh_hash 字段。"""
+    """建表并补齐 client / device_id / refresh_hash / refresh_expires_at 字段。"""
     with connect() as conn:
         conn.execute(
             """
@@ -38,6 +39,7 @@ def init_db() -> None:
                 client TEXT NOT NULL DEFAULT 'web',
                 device_id TEXT NOT NULL DEFAULT '',
                 refresh_hash TEXT NOT NULL DEFAULT '',
+                refresh_expires_at INTEGER NOT NULL DEFAULT 0,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             )
             """
@@ -47,24 +49,50 @@ def init_db() -> None:
             ("client", "ALTER TABLE sessions ADD COLUMN client TEXT NOT NULL DEFAULT 'web'"),
             ("device_id", "ALTER TABLE sessions ADD COLUMN device_id TEXT NOT NULL DEFAULT ''"),
             ("refresh_hash", "ALTER TABLE sessions ADD COLUMN refresh_hash TEXT NOT NULL DEFAULT ''"),
+            (
+                "refresh_expires_at",
+                "ALTER TABLE sessions ADD COLUMN refresh_expires_at INTEGER NOT NULL DEFAULT 0",
+            ),
         ):
             if name not in columns:
                 conn.execute(ddl)
+        # 旧库只有 refresh_hash：按原创建时间补出 30 天刷新有效期。
+        conn.execute(
+            "UPDATE sessions SET refresh_expires_at = expires_at + ? "
+            "WHERE refresh_hash != '' AND refresh_expires_at = 0",
+            (REFRESH_TTL - SESSION_TTL,),
+        )
         conn.execute("CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at)")
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_sessions_refresh ON sessions(refresh_hash)"
         )
-        conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (int(time.time()),))
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_sessions_refresh_expires "
+            "ON sessions(refresh_expires_at)"
+        )
+        _delete_expired(conn, int(time.time()))
 
 
 def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+def _delete_expired(conn, now: int) -> int:
+    """删除已经彻底失效的会话：无刷新令牌按访问期限，有刷新令牌按刷新期限。"""
+    deleted = conn.execute(
+        "DELETE FROM sessions WHERE "
+        "(refresh_expires_at != 0 AND refresh_expires_at <= ?) OR "
+        "(refresh_expires_at = 0 AND expires_at <= ?)",
+        (int(now), int(now)),
+    ).rowcount
+    return int(deleted or 0)
+
+
 def _insert_session(conn, user_id, scope, client, device_id, token, refresh, now):
     conn.execute(
         "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, scope, "
-        "client, device_id, refresh_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "client, device_id, refresh_hash, refresh_expires_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             _hash(token),
             int(user_id),
@@ -74,6 +102,7 @@ def _insert_session(conn, user_id, scope, client, device_id, token, refresh, now
             "app" if client == "app" else "web",
             str(device_id or "")[:80],
             _hash(refresh) if refresh else "",
+            now + REFRESH_TTL if refresh else 0,
         ),
     )
 
@@ -92,7 +121,7 @@ def create_session(
     token = secrets.token_urlsafe(32)
     refresh = secrets.token_urlsafe(48) if with_refresh else ""
     with connect() as conn:
-        conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
+        _delete_expired(conn, now)
         _insert_session(
             conn, user_id, scope, client, device_id, token, refresh, now
         )
@@ -149,7 +178,7 @@ def refresh_session(refresh_token: str):
         conn.row_factory = sqlite3.Row
         row = conn.execute(
             "SELECT id, user_id, scope, client, device_id FROM sessions "
-            "WHERE refresh_hash = ? AND expires_at > ?",
+            "WHERE refresh_hash = ? AND refresh_expires_at > ?",
             (_hash(refresh_token), now),
         ).fetchone()
         if row is None:
@@ -202,11 +231,14 @@ def list_user_sessions(user_id: int, current_token: str = "", scope: str = "fron
     current_hash = _hash(current_token) if current_token else ""
     with connect() as conn:
         conn.row_factory = sqlite3.Row
+        now = int(time.time())
         rows = conn.execute(
-            "SELECT id, client, device_id, created_at, expires_at, token_hash "
-            "FROM sessions WHERE user_id = ? AND scope = ? AND expires_at > ? "
+            "SELECT id, client, device_id, created_at, expires_at, "
+            "refresh_expires_at, token_hash "
+            "FROM sessions WHERE user_id = ? AND scope = ? "
+            "AND (expires_at > ? OR refresh_expires_at > ?) "
             "ORDER BY id DESC",
-            (int(user_id), scope, int(time.time())),
+            (int(user_id), scope, now, now),
         ).fetchall()
     return [
         {
@@ -215,10 +247,23 @@ def list_user_sessions(user_id: int, current_token: str = "", scope: str = "fron
             "device_id": row["device_id"],
             "created_at": int(row["created_at"]),
             "expires_at": int(row["expires_at"]),
+            "refresh_expires_at": int(row["refresh_expires_at"] or 0),
             "current": bool(current_hash) and row["token_hash"] == current_hash,
         }
         for row in rows
     ]
+
+
+def get_session(user_id: int, session_id: int, scope: str = "front"):
+    """按 ID 读取属于该用户的会话元数据，用于下线前定位推送设备。"""
+    with connect() as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT id, client, device_id FROM sessions "
+            "WHERE id = ? AND user_id = ? AND scope = ?",
+            (int(session_id), int(user_id), scope),
+        ).fetchone()
+    return dict(row) if row else None
 
 
 def revoke_session(user_id: int, session_id: int, scope: str = "front") -> int:
@@ -280,20 +325,19 @@ def clear_web_sessions() -> int:
 def count_app_sessions() -> int:
     """当前有效的 App 会话数（用于启动日志）。"""
     with connect() as conn:
+        now = int(time.time())
         row = conn.execute(
             "SELECT COUNT(*) FROM sessions "
-            "WHERE scope = 'front' AND client = 'app' AND expires_at > ?",
-            (int(time.time()),),
+            "WHERE scope = 'front' AND client = 'app' "
+            "AND (expires_at > ? OR refresh_expires_at > ?)",
+            (now, now),
         ).fetchone()
     return int(row[0] or 0) if row else 0
 
 
 def prune_sessions() -> int:
     with connect() as conn:
-        deleted = conn.execute(
-            "DELETE FROM sessions WHERE expires_at <= ?", (int(time.time()),)
-        ).rowcount
-    return int(deleted or 0)
+        return _delete_expired(conn, int(time.time()))
 
 
 def clear_admin_sessions(username: str = "") -> int:
@@ -311,7 +355,10 @@ def clear_admin_sessions(username: str = "") -> int:
 
 def active_count() -> int:
     with connect() as conn:
+        now = int(time.time())
         row = conn.execute(
-            "SELECT COUNT(*) FROM sessions WHERE expires_at > ?", (int(time.time()),)
+            "SELECT COUNT(*) FROM sessions "
+            "WHERE expires_at > ? OR refresh_expires_at > ?",
+            (now, now),
         ).fetchone()
     return int(row[0]) if row else 0

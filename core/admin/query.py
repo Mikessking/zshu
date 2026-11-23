@@ -28,7 +28,7 @@ VIEWS = {
             "label": "会话",
             "db": "users.db",
             "table": "sessions",
-            "fields": ["id", "user_id", "scope", "client", "device_id", "created_at", "expires_at"],
+            "fields": ["id", "user_id", "scope", "client", "device_id", "created_at", "expires_at", "refresh_expires_at"],
             "time": "created_at",
             "filters": ["scope", "client", "user_id"],
         },
@@ -265,11 +265,11 @@ def _parse_time(value):
     text = str(value).strip()
     try:
         return int(float(text))
-    except ValueError:
+    except (TypeError, ValueError, OverflowError):
         pass
     try:
         from datetime import datetime
 
         return int(datetime.fromisoformat(text).timestamp())
-    except ValueError:
+    except (TypeError, ValueError, OverflowError):
         return None

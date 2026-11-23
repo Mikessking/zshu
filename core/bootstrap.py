@@ -5,7 +5,8 @@
 初始化出的数据结构一致。
 """
 
-import sqlite3
+import queue
+import threading
 
 from core import config
 from core.logging import store as platform_log
@@ -21,6 +22,7 @@ def init_platform() -> list:
     platform_log.init_db()
     platform_log.migrate_legacy_logs()
     users.init_db()
+    settings.ensure_db()
     with settings.connect() as conn:
         conn.execute(
             """
@@ -42,21 +44,60 @@ def init_platform() -> list:
     return migrated
 
 
+_VIEW_QUEUE = queue.Queue(maxsize=2000)
+_VIEW_WORKER = None
+_VIEW_LOCK = threading.Lock()
+
+
+def _view_worker() -> None:
+    """批量写入访问统计，避免每个匿名页面请求都占用一次写事务。"""
+    while True:
+        try:
+            first = _VIEW_QUEUE.get(timeout=1.0)
+        except queue.Empty:
+            continue
+        batch = [first]
+        while len(batch) < 50:
+            try:
+                batch.append(_VIEW_QUEUE.get_nowait())
+            except queue.Empty:
+                break
+        try:
+            with settings.connect() as conn:
+                conn.executemany(
+                    "INSERT INTO page_views (ts, path, ip, user_agent, device) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    batch,
+                )
+        except Exception:
+            pass
+
+
+def _ensure_view_worker() -> None:
+    global _VIEW_WORKER
+    if _VIEW_WORKER and _VIEW_WORKER.is_alive():
+        return
+    with _VIEW_LOCK:
+        if _VIEW_WORKER and _VIEW_WORKER.is_alive():
+            return
+        _VIEW_WORKER = threading.Thread(
+            target=_view_worker, name="zshu-page-views", daemon=True
+        )
+        _VIEW_WORKER.start()
+
+
 def record_page_view(ip: str, user_agent: str, path: str = "/") -> None:
-    """记录一次页面访问；失败不影响页面返回。"""
+    """异步记录一次页面访问；队列满时丢弃，不影响页面返回。"""
+    _ensure_view_worker()
     try:
-        with settings.connect() as conn:
-            conn.execute(
-                "INSERT INTO page_views (ts, path, ip, user_agent, device) VALUES (?, ?, ?, ?, ?)",
-                (
-                    int(__import__("time").time()),
-                    (path or "/")[:200],
-                    (ip or "")[:60],
-                    (user_agent or "")[:300],
-                    device_from_ua(user_agent),
-                ),
-            )
-    except sqlite3.Error:
+        _VIEW_QUEUE.put_nowait((
+            int(__import__("time").time()),
+            (path or "/")[:200],
+            (ip or "")[:60],
+            (user_agent or "")[:300],
+            device_from_ua(user_agent),
+        ))
+    except queue.Full:
         pass
 
 

@@ -65,6 +65,7 @@ class ManagerApp(OverviewTab, ModeTab, DeployTab, NetworkTab, CertTab, EnvTab, L
         self.net_rows = []
         self.env_rows = []
         self.closed = False
+        self.shutdown_done = threading.Event()
         self.tray_events = queue.Queue()
         self.tray = None
         self.tray_ready = False
@@ -74,6 +75,7 @@ class ManagerApp(OverviewTab, ModeTab, DeployTab, NetworkTab, CertTab, EnvTab, L
         self.start_workers()
         self.root.after(200, self.poll)
         self.root.after(800, self.refresh_logs)
+        threading.Thread(target=warm_task_cache, daemon=True).start()
         if self.autostart:
             self.root.after(1500, self.autostart_check)
 
@@ -478,14 +480,23 @@ class ManagerApp(OverviewTab, ModeTab, DeployTab, NetworkTab, CertTab, EnvTab, L
                 tray_icon.stop_tray(self.tray)
             except Exception:
                 pass
-            try:
-                self.root.after(0, self.root.destroy)
-            except Exception:
-                pass
-            time.sleep(0.3)
-            os._exit(0)
+            self.shutdown_done.set()
 
         threading.Thread(target=shutdown, daemon=False).start()
+        self.root.after(100, self._finish_quit)
+
+    def _finish_quit(self):
+        if not self.shutdown_done.is_set():
+            try:
+                self.root.after(100, self._finish_quit)
+            except Exception:
+                os._exit(1)
+            return
+        try:
+            self.root.destroy()
+        except Exception:
+            pass
+        os._exit(0)
 
     def drain_results(self):
         while True:
@@ -671,6 +682,15 @@ def show_existing_manager():
     return False
 
 
+def _print_safe(message: str) -> None:
+    """pythonw 下 sys.stdout 为 None，避免错误分支再次抛异常。"""
+    try:
+        if sys.stdout is not None:
+            print(message)
+    except Exception:
+        pass
+
+
 def main(argv=None):
     argv = list(argv or sys.argv[1:])
     initial_tab = "overview"
@@ -683,7 +703,7 @@ def main(argv=None):
         elif item == "--autostart":
             autostart = True
     if tk is None:
-        print("当前 Python 未安装 tkinter，无法打开图形界面。")
+        _print_safe("当前 Python 未安装 tkinter，无法打开图形界面。")
         return 1
     if not core.acquire_monitor_mutex():
         if show_existing_manager():
@@ -697,7 +717,7 @@ def main(argv=None):
             )
             root.destroy()
         except Exception:
-            print("综合管理器已在另一个窗口运行。")
+            _print_safe("综合管理器已在另一个窗口运行。")
         return 1
     root = tk.Tk()
     root.withdraw()
@@ -705,7 +725,7 @@ def main(argv=None):
 
     if not ensure_admin_login(root):
         root.destroy()
-        print("管理端未通过超管密码校验，已退出。")
+        _print_safe("管理端未通过超管密码校验，已退出。")
         return 1
     ManagerApp(root, initial_tab=initial_tab, autostart=autostart)
     root.deiconify()

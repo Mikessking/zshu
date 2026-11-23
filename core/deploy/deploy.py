@@ -718,14 +718,9 @@ def tail_log(path: Path, lines: int = 30) -> str:
 
 
 def lan_ip() -> str:
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        sock.connect(("8.8.8.8", 80))
-        return sock.getsockname()[0]
-    except OSError:
-        return "127.0.0.1"
-    finally:
-        sock.close()
+    from core.network.dns_tls import lan_ip as shared_lan_ip
+
+    return shared_lan_ip()
 
 
 def print_summary(task_name: str, network, started: bool) -> None:

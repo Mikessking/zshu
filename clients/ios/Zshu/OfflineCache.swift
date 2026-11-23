@@ -50,10 +50,14 @@ actor OfflineCache {
     }
 
     private func fileURL(_ userId: Int) -> URL {
-        let base = FileManager.default
-            .urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        // Application Support 不会被系统在存储紧张时随意清理，且排除 iCloud 备份。
+        var base = FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Zshu", isDirectory: true)
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? base.setResourceValues(values)
         return base.appendingPathComponent("records-\(userId).json")
     }
 

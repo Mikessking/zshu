@@ -384,7 +384,7 @@ def spec() -> dict:
                                     "minItems": 2, "maxItems": 2,
                                     "description": "mode=number 时两个 1..1000000000 的整数",
                                 },
-                                "question": {"type": "string", "maxLength": 200},
+                                "question": {"type": "string", "maxLength": 300},
                                 "save": {"type": "boolean", "default": False},
                             },
                         }}},
@@ -400,12 +400,23 @@ def spec() -> dict:
                 "离线增量同步", "modules", BEARER + COOKIE,
                 {"200": {"description": "since 之后的记录与已删除 ID，server_time 作为下次游标"}},
                 get={
-                    "parameters": [{
-                        "name": "since",
-                        "in": "query",
-                        "schema": {"type": "integer", "minimum": 0, "default": 0},
-                        "description": "上次同步返回的 server_time（毫秒）",
-                    }]
+                    "parameters": [
+                        {
+                            "name": "since",
+                            "in": "query",
+                            "schema": {"type": "integer", "minimum": 0, "default": 0},
+                            "description": "上次同步返回的 server_time（毫秒）",
+                        },
+                        {
+                            "name": "limit",
+                            "in": "query",
+                            "schema": {
+                                "type": "integer", "minimum": 1,
+                                "maximum": 500, "default": 200,
+                            },
+                            "description": "单次最多同步的记录数",
+                        },
+                    ]
                 },
             ),
             "/api/v1/modules/tianshu/casts/{record_id}": _path(

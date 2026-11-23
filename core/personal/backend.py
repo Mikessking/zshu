@@ -50,15 +50,19 @@ def password(handler) -> None:
         return
     data = handler.read_json_body()
     bearer = handler.bearer_token()
-    is_app = bool(bearer) or str(data.get("client") or "").lower() == "app"
-    meta = sessions.get_session_meta(bearer) if bearer else None
+    bearer_valid = bool(bearer and sessions.get_session_user(bearer, "front"))
+    is_app = bearer_valid or str(data.get("client") or "").lower() == "app"
+    meta = sessions.get_session_meta(bearer) if bearer_valid else None
     device_id = str(
         data.get("device_id") or (meta or {}).get("device_id") or ""
     )[:80]
 
     try:
         service.change_password(
-            user["id"], data.get("old_password", ""), data.get("new_password", "")
+            user["id"],
+            data.get("old_password", ""),
+            data.get("new_password", ""),
+            keep_device_id=device_id if is_app else "",
         )
     except AuthError as exc:
         if getattr(exc, "code", "") == "wrong_password":
@@ -148,9 +152,15 @@ def push_unregister(handler) -> None:
 
 
 def logout(handler, scope: str = "front") -> None:
-    token = handler.bearer_token() if scope == "front" and handler.bearer_token() else (
-        handler.admin_token() if scope == "admin" else handler.session_token()
-    )
+    if scope == "front":
+        bearer = handler.bearer_token()
+        token = (
+            bearer
+            if bearer and sessions.get_session_user(bearer, "front")
+            else handler.session_token()
+        )
+    else:
+        token = handler.admin_token()
     data = handler.read_json_body_optional() if scope == "front" else {}
     revoked = 0
     if scope == "front" and data.get("all") is True:
@@ -177,7 +187,12 @@ def sessions_list(handler) -> None:
     if not user:
         handler.send_json({"ok": False, "error": "请先登录"}, 401)
         return
-    token = handler.bearer_token() or handler.session_token()
+    bearer = handler.bearer_token()
+    token = (
+        bearer
+        if bearer and sessions.get_session_user(bearer, "front")
+        else handler.session_token()
+    )
     items = sessions.list_user_sessions(user["id"], token, "front")
     handler.send_json({"ok": True, "sessions": items, "total": len(items)})
 
@@ -188,15 +203,25 @@ def revoke_session(handler) -> None:
     if not user:
         handler.send_json({"ok": False, "error": "请先登录"}, 401)
         return
-    token = handler.bearer_token() or handler.session_token()
+    bearer = handler.bearer_token()
+    token = (
+        bearer
+        if bearer and sessions.get_session_user(bearer, "front")
+        else handler.session_token()
+    )
     data = handler.read_json_body()
     headers = []
     if data.get("all") is True:
         keep_current = data.get("keep_current", True) is not False
         if keep_current:
+            meta = sessions.get_session_meta(token, "front") if token else None
             revoked = sessions.revoke_other_sessions(user["id"], token, "front")
+            push.unregister_devices_except(
+                user["id"], (meta or {}).get("device_id") or ""
+            )
         else:
             revoked = sessions.delete_user_sessions(user["id"], "front")
+            push.unregister_user_devices(user["id"])
         message = "其他设备已全部退出" if keep_current else "全部设备已退出"
     else:
         try:
@@ -204,10 +229,13 @@ def revoke_session(handler) -> None:
         except (TypeError, ValueError):
             handler.send_json({"ok": False, "error": "请指定要下线的会话"}, 400)
             return
+        target = sessions.get_session(user["id"], session_id, "front")
         revoked = sessions.revoke_session(user["id"], session_id, "front")
         if not revoked:
             handler.send_json({"ok": False, "error": "会话不存在或已失效"}, 404)
             return
+        if target and target.get("device_id"):
+            push.unregister_device_id(user["id"], target["device_id"])
         message = "该设备已下线"
 
     # 当前会话被下线时同步清理网页 Cookie，避免继续显示已登录。
@@ -253,24 +281,32 @@ def deregister(handler) -> None:
         return
     ratelimit.clear_sensitive_failures(user["id"], action)
 
+    # 先删除账号，避免模块清理失败导致“模块数据已删、账号还在”的半完成状态。
+    users.delete_user(user["id"])
     module_results = module_registry.purge_user_data(user["id"])
     failures = [item for item in module_results if not item.get("ok")]
     if failures:
-        handler.send_json({
-            "ok": False,
-            "error": "部分模块数据清理失败，账号尚未注销，请稍后重试",
-            "modules": module_results,
-        }, 500)
-        return
-
-    users.delete_user(user["id"])
+        platform_log.write(
+            "WARN",
+            "账户",
+            "注销时模块数据清理失败",
+            user["username"] + " · "
+            + "、".join(str(item.get("module")) for item in failures),
+        )
     platform_log.write(
         "INFO",
         "账户",
         "账号已注销",
         user["username"] + " · 模块 " + str(len(module_results)) + " 个",
     )
+    message = "账号已注销，账号、记录与偏好均已删除"
+    if failures:
+        message += "；" + str(len(failures)) + " 个模块数据清理失败，已记录待处理"
     handler.send_json(
-        {"ok": True, "message": "账号已注销，账号、记录与偏好均已删除"},
+        {
+            "ok": True,
+            "message": message,
+            "cleanup_failures": failures,
+        },
         headers=[("Set-Cookie", handler.clear_cookie(handler.SESSION_COOKIE, handler.is_https()))],
     )

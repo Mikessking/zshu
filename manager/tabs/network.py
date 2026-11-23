@@ -431,10 +431,12 @@ class NetworkTab:
         def task():
             old_port = service_port()
             old_pids = running_service_pids(old_port)
-            save_network(config)
-            ok_stop, stop_message = stop_service_for_reconfigure(old_port, old_pids)
-            if not ok_stop:
-                return False, "公网配置已保存，但旧服务停止失败：" + stop_message
+            ok_config, config_message, saved = reconfigure_network(
+                config, old_port, old_pids
+            )
+            if not ok_config:
+                return False, config_message
+            config.update(saved or {})
             message = "公网配置已保存。"
             if int(config.get("port") or old_port) != old_port:
                 message += (
@@ -522,10 +524,12 @@ class NetworkTab:
         def task():
             old_port = service_port()
             old_pids = running_service_pids(old_port)
-            save_network(network)
-            ok_stop, stop_message = stop_service_for_reconfigure(old_port, old_pids)
-            if not ok_stop:
-                return False, "公网配置已导入，但旧服务停止失败：" + stop_message
+            ok_config, config_message, saved = reconfigure_network(
+                network, old_port, old_pids
+            )
+            if not ok_config:
+                return False, config_message
+            network.update(saved or {})
             cert_config = cert_renew.load_config()
             cert_config.update(cert_updates)
             cert_renew.save_config(cert_config)
@@ -617,7 +621,14 @@ class NetworkTab:
             return
 
         def task():
-            save_network(config)
+            old_port = service_port()
+            old_pids = running_service_pids(old_port)
+            ok_config, config_message, saved = reconfigure_network(
+                config, old_port, old_pids
+            )
+            if not ok_config:
+                return False, config_message
+            config.update(saved or {})
             message = "公网地址已改为 " + ip + "。"
             if use_self_signed:
                 message += (
@@ -633,9 +644,6 @@ class NetworkTab:
                 message += "\n证书：" + str(info.get("detail") or "已就绪")
             except Exception as exc:
                 message += "\n证书准备失败：" + str(exc)
-            snapshot = core.local_snapshot()
-            if snapshot.get("pids"):
-                core.stop_service(snapshot.get("pids"))
             ok, start_message = start_service_best()
             self.pending_net_refresh = True
             return ok, message + "\n" + start_message

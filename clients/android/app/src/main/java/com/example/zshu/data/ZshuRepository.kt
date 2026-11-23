@@ -42,9 +42,30 @@ class ZshuRepository(context: Context = ZshuApp.instance) {
         return call { api.me() }.user
     }
 
-    suspend fun logout() {
-        runCatching { call(allowRefresh = false) { api.logout(LogoutRequest(false)) } }
-        TokenStore.clear()
+    /**
+     * 退出登录。
+     * 只有服务端确认退出（200）或会话已失效（401）时才清本地 Token；
+     * 网络错误保持登录状态并抛出明确错误，其他错误返回 false。
+     */
+    suspend fun logout(): Boolean {
+        return try {
+            call(allowRefresh = false) { api.logout(LogoutRequest(false)) }
+            TokenStore.clear()
+            true
+        } catch (error: SessionExpiredException) {
+            TokenStore.clear()
+            true
+        } catch (error: ApiException) {
+            when {
+                error.status == 401 || error.code == "unauthorized" -> {
+                    TokenStore.clear()
+                    true
+                }
+                error.status == 0 || error.code == "network_error" ->
+                    throw ApiException(0, "network_error", "网络不可用，未能退出登录，请联网后重试")
+                else -> false
+            }
+        }
     }
 
     suspend fun cast(mode: String, numbers: List<Int>, question: String): CastInfo =

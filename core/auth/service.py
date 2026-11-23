@@ -60,8 +60,10 @@ def login_user(username: str, password: str):
     return token, {"id": row["id"], "username": row["username"], "role": row["role"]}
 
 
-def change_password(user_id: int, old_password: str, new_password: str) -> str:
-    """普通用户自助修改密码；成功后清除该用户全部会话。"""
+def change_password(
+    user_id: int, old_password: str, new_password: str, keep_device_id: str = ""
+) -> str:
+    """普通用户自助修改密码；成功后清除该用户全部会话与推送设备。"""
     if not isinstance(old_password, str) or not old_password:
         raise AuthError("请输入原密码", 400)
     users.validate_password(new_password)
@@ -92,6 +94,12 @@ def change_password(user_id: int, old_password: str, new_password: str) -> str:
             (password_hash, salt, users.PBKDF2_ITERATIONS, password_enc, user_id),
         )
     sessions.delete_for_user(user_id)
+    try:
+        from core.notify import push
+
+        push.unregister_devices_except(user_id, keep_device_id)
+    except Exception:
+        pass
     return row["username"]
 
 

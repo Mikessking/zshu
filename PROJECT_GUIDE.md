@@ -61,6 +61,7 @@ D:\zshu\
   .gitignore               排除数据、证书、密钥与构建产物
   更新并重启.bat            服务器双击拉取代码并重启服务
   docs/app-api.md           App（iOS/Android）API 契约、错误码与一致性约定
+  docs/verification-notes.md 验证附注（HTTPS/公网测试保留与执行清单）
   core/
     config.py               路径、端口、常量的唯一来源
     appconfig.py            App 配置、最低版本与升级策略
@@ -87,7 +88,7 @@ D:\zshu\
   modules/
     tianshu/                天枢模块（可卸载）
       module.json backend.py engine.py cast.py store.py
-      frontend/index.html history.html
+      frontend/index.html history.html common.js
       data/tianshu.db
     _template/              新模块模板（复制后修改 module.json）
   manager/
@@ -236,7 +237,8 @@ D:\zshu\
   - 票据仅允许 `127.0.0.1` / `::1` 且无 `X-Forwarded-For` 时消费，TTL 120 秒、一次性；
   - 消费成功后写入独立的管理端 Cookie `meihua_admin_session`（12 小时）；
   - 普通用户访问 `/admin` 返回 403，不跳转、不提供任何超管入口。
-- 会话表字段：`scope`、`client`（web/app）、`device_id`、`refresh_hash`。
+- 会话表字段：`scope`、`client`（web/app）、`device_id`、`refresh_hash`、`refresh_expires_at`
+  （访问令牌 7 天；App 刷新令牌 30 天，过期会话按各自期限清理）。
 
 ## 6. 数据归属
 
@@ -254,7 +256,7 @@ D:\zshu\
 | 公网、ESA、审计 | core/network/data/network.db | core/network |
 | 证书文件 | runtime/tls | core/network/providers/tls |
 | 证书解析缓存 | runtime/cert_sources | core/network/providers/tls |
-| 原始证书包 | 140证书 | 原始压缩包只读；自动续期会更新 letsencrypt.pem/key；导入同名文件自动改名，不覆盖原件；手动删除当前证书时同源文件会移动到 runtime/tls/archive 备份 |
+| 原始证书包 | 140证书 | 原始压缩包只读；自动续期只更新 letsencrypt.pem（证书链），私钥仅写 runtime/tls/key.pem；导入同名文件自动改名，不覆盖原件；手动删除当前证书时同源文件会移动到 runtime/tls/archive 备份 |
 
 迁移规则：旧位置数据库只在目标不存在时复制；旧 `settings.network` /
 `settings.esa_cache` 只在首次读取时迁移到 network.db，
@@ -302,7 +304,8 @@ def purge_user_data(user_id: int) -> dict:
 ```
 
 核心在账号注销时通过 `module_registry.purge_user_data()` 调用该钩子，不直接读写
-模块数据库；未实现钩子的模块会被标记为 skipped。
+模块数据库；未实现钩子的模块会被标记为 skipped。钩子失败不会阻塞账号注销，
+失败模块会写入平台日志并在注销响应中返回 `cleanup_failures`，供后续处理。
 
 ## 8. 公网与网关子系统
 
@@ -408,7 +411,7 @@ AccessKey 永不出现在网页响应或日志中。
 | 旧版本机密钥 | superadmin.key / *.legacy-* | 仅迁移兼容，可安全删除 |
 | 证书私钥 | runtime/tls/key.pem | 接口不返回 |
 | 证书解析缓存 | runtime/cert_sources | 不对外暴露 |
-| 原始证书包 | 140证书/ | 原始压缩包只读；自动续期更新 letsencrypt.pem/key；导入同名文件自动改名，不覆盖原件；删除当前证书时同源文件备份后移动 |
+| 原始证书包 | 140证书/ | 原始压缩包只读；自动续期只更新 letsencrypt.pem（证书链），私钥仅保留 runtime/tls/key.pem；导入同名文件自动改名，不覆盖原件；删除当前证书时同源文件备份后移动 |
 | 续期配置 | runtime/cert_renew.json | AccessKey 使用 DPAPI，不显示 |
 | lego | runtime/tools/lego.exe | 不修改；不自动下载，缺失时手动放置 |
 | 用户密码副本 | data/users.db.password_enc | 仅 Windows DPAPI 本机可逆；网页管理端永不返回；见 core/users/store.py 文件头备注 |

@@ -224,6 +224,8 @@ Content-Type: application/json
 - 删除范围：账号、会话、偏好、天枢问卦记录、AI 使用记录。
 - 删除后不可恢复；旧 Token 立即失效。
 - 密码错误或确认文本错误返回 400。
+- 若某个模块的数据清理失败，账号仍会注销并返回 `ok: true`，同时附带
+  `cleanup_failures` 列表，服务端会记录失败模块供后续处理。
 
 ### 2.7 App 配置与版本
 
@@ -284,12 +286,16 @@ Authorization: Bearer <access_token>
       "device_id": "ios-6F3A2C1B",
       "created_at": 1763600000,
       "expires_at": 1764204800,
+      "refresh_expires_at": 1766192000,
       "current": true
     }
   ],
   "total": 1
 }
 ```
+
+`expires_at` 是访问令牌/网页会话的过期时间（7 天）；`refresh_expires_at` 仅 App 会话有值，
+表示刷新令牌的过期时间（30 天）。
 
 下线指定设备或批量下线：
 
@@ -667,8 +673,7 @@ Content-Type: application/json
 {
   "vals": [7, 8, 9, 7, 8, 8],
   "mode": "数字问卦 · 12 / 27",
-  "question": "这次换工作是否顺利？",
-  "cast_id": 123
+  "question": "这次换工作是否顺利？"
 }
 ```
 
@@ -681,11 +686,13 @@ Content-Type: application/json
   "latency_ms": 1234,
   "remaining": 4,
   "daily_limit": 5,
-  "record_id": 123
+  "record_id": 123,
+  "archived": true
 }
 ```
 
-- `cast_id` 可选；传入时会把解析写回对应记录。
+- 每次 AI 解卦都会新建一条记录，不覆盖已保存的起卦记录；`cast_id` 仅为旧客户端兼容字段，服务端会忽略。
+- `archived` 表示本次回答是否成功写入记录。
 - 同一用户串行调用，带最小间隔限制。
 - AI Key 未配置时返回 503。
 

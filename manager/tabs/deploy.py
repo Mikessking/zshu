@@ -245,7 +245,11 @@ class DeployTab:
             except Exception:
                 pass
             return
-        if not task_registered():
+        registered = task_registered_cached()
+        if registered is None:
+            self.root.after(1000, self.autostart_check)
+            return
+        if not registered:
             self.notebook.select(self.tab_deploy)
             try:
                 self.footer_status.config(

@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
                 user = state.user!!,
                 deviceId = deviceId(),
                 offline = state.offline,
+                error = state.error,
                 onRetry = { authViewModel.retryOnline() },
                 onLogout = { authViewModel.logout() },
                 onAccountDeleted = { authViewModel.accountDeleted() }

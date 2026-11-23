@@ -158,15 +158,16 @@ def public_url_check(public_url: str) -> dict:
 
 
 def lan_ip() -> str:
-    """本机局域网地址；无外网时回退到 127.0.0.1。"""
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    """仅通过本机主机名解析获取局域网地址，不向公网地址发起连接。"""
     try:
-        sock.connect(("8.8.8.8", 80))
-        return sock.getsockname()[0]
+        infos = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+        for info in infos:
+            ip = str(info[4][0])
+            if not ip.startswith("127."):
+                return ip
     except OSError:
-        return "127.0.0.1"
-    finally:
-        sock.close()
+        pass
+    return "127.0.0.1"
 
 
 def port_open(host: str, port: int, timeout: float = 2.0) -> dict:

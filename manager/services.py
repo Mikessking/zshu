@@ -230,6 +230,28 @@ def save_network(config):
     return normalized
 
 
+def reconfigure_network(config, old_port=None, old_pids=None):
+    """校验 -> 停止旧服务 -> 保存配置；避免保存后旧服务停止失败造成状态不一致。"""
+    from core.network import public_access
+
+    try:
+        normalized = public_access.normalize_network_config(config)
+    except ValueError as exc:
+        return False, "配置错误：" + str(exc), config
+    ok_stop, stop_message = stop_service_for_reconfigure(old_port, old_pids)
+    if not ok_stop:
+        return False, "旧服务停止失败，配置未保存：" + stop_message, config
+    try:
+        saved = save_network(normalized)
+    except Exception as exc:
+        try:
+            start_service_best()
+        except Exception:
+            pass
+        return False, "保存配置失败，已尝试恢复旧服务：" + str(exc), config
+    return True, "", saved
+
+
 def running_service_pids(port=None):
     """收集本项目当前可能仍在运行的服务进程，即使配置端口已经改变。"""
     pids = set()
@@ -704,6 +726,45 @@ def task_registered():
         return False
 
 
+_TASK_CACHE = {"at": 0.0, "value": None, "warming": False}
+_TASK_CACHE_LOCK = threading.Lock()
+
+
+def _refresh_task_cache() -> None:
+    try:
+        value = bool(task_registered())
+    except Exception:
+        value = False
+    with _TASK_CACHE_LOCK:
+        _TASK_CACHE["value"] = value
+        _TASK_CACHE["at"] = time.time()
+        _TASK_CACHE["warming"] = False
+
+
+def warm_task_cache() -> None:
+    """后台预热计划任务状态，避免界面线程同步调用 schtasks。"""
+    now = time.time()
+    with _TASK_CACHE_LOCK:
+        if _TASK_CACHE["warming"]:
+            return
+        if _TASK_CACHE["value"] is not None and now - _TASK_CACHE["at"] <= 30:
+            return
+        _TASK_CACHE["warming"] = True
+        _TASK_CACHE["at"] = now
+    threading.Thread(target=_refresh_task_cache, daemon=True).start()
+
+
+def task_registered_cached():
+    """返回缓存的任务状态；首次尚未完成时返回 None，由调用方稍后重试。"""
+    now = time.time()
+    with _TASK_CACHE_LOCK:
+        value = _TASK_CACHE["value"]
+        stale = now - _TASK_CACHE["at"] > 30
+    if stale:
+        warm_task_cache()
+    return value
+
+
 def firewall_rule_exists(port, prefix="Tianshu Web"):
     """统一的防火墙规则检测：兼容历史命名。"""
     try:
@@ -737,6 +798,11 @@ def add_firewall_rule(port):
 
 
 _CERT_TASK_CACHE = {"at": 0.0, "value": False}
+
+
+def invalidate_cert_task_cache() -> None:
+    """证书续期任务状态变化后，强制下次重新查询计划任务。"""
+    _CERT_TASK_CACHE["at"] = 0.0
 
 
 def cert_task_registered():

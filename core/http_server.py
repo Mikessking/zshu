@@ -37,7 +37,7 @@ from core.admin import backend as admin_backend
 from core.auth import service as auth_service
 from core.auth import admin_sessions
 from core.auth.errors import AuthError
-from core.errors import ApiError
+from core.errors import ApiError, PayloadTooLarge
 from core.network import public_access
 from core.network import admin_view_slugs
 from core.network.providers import tls as tls_provider
@@ -280,8 +280,10 @@ class LogServer(SimpleHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", "0"))
         except (TypeError, ValueError):
             raise ValueError("invalid body size")
-        if length <= 0 or length > MAX_BODY:
+        if length <= 0:
             raise ValueError("invalid body size")
+        if length > MAX_BODY:
+            raise PayloadTooLarge("请求内容过大")
         try:
             data = json.loads(self.rfile.read(length).decode("utf-8"))
         except Exception:
@@ -299,7 +301,7 @@ class LogServer(SimpleHTTPRequestHandler):
         if length <= 0:
             return {}
         if length > MAX_BODY:
-            raise ValueError("invalid body size")
+            raise PayloadTooLarge("请求内容过大")
         try:
             data = json.loads(self.rfile.read(length).decode("utf-8"))
         except Exception:
@@ -624,9 +626,15 @@ class LogServer(SimpleHTTPRequestHandler):
         if not self._app_version_guard():
             return
         try:
-            if path in SECURE_PATH_EXACT and not self.require_secure_channel():
-                return
-            if path.startswith("/api/v1/modules/") and not self.require_secure_channel():
+            secure_api = (
+                path in SECURE_PATH_EXACT
+                or path.startswith("/api/v1/modules/")
+                or path.startswith("/api/v1/me/")
+                or path.startswith("/api/v1/auth/")
+                or path.startswith("/api/v1/admin/")
+                or path.startswith("/api/admin/")
+            )
+            if secure_api and not self.require_secure_channel():
                 return
             # 管理端页面壳同样要求 HTTPS 或本机直连，避免外部明文访问。
             if path == "/admin" and not self.require_secure_channel():
@@ -791,9 +799,7 @@ class LogServer(SimpleHTTPRequestHandler):
             if path == "/admin":
                 ticket = str(query.get("ticket", [""])[0])
                 if ticket:
-                    if self.client_address[0] not in ("127.0.0.1", "::1") or (
-                        self.headers.get("X-Forwarded-For") or ""
-                    ).strip():
+                    if not self.is_local_request():
                         self.send_denied("管理端仅允许在服务器本机打开")
                         return
                     username = admin_sessions.consume_ticket(ticket)
@@ -851,9 +857,15 @@ class LogServer(SimpleHTTPRequestHandler):
         if not self._app_version_guard():
             return
         try:
-            if path in SECURE_PATH_EXACT and not self.require_secure_channel():
-                return
-            if path.startswith("/api/v1/modules/") and not self.require_secure_channel():
+            secure_api = (
+                path in SECURE_PATH_EXACT
+                or path.startswith("/api/v1/modules/")
+                or path.startswith("/api/v1/me/")
+                or path.startswith("/api/v1/auth/")
+                or path.startswith("/api/v1/admin/")
+                or path.startswith("/api/admin/")
+            )
+            if secure_api and not self.require_secure_channel():
                 return
 
             if path in ("/api/auth/register", "/api/v1/auth/register"):
@@ -961,6 +973,9 @@ class LogServer(SimpleHTTPRequestHandler):
 
     # ------------------------------------------------------------ 内部工具
     def _handle_error(self, exc: Exception, path: str) -> None:
+        if isinstance(exc, PayloadTooLarge):
+            self.send_json({"ok": False, "error": str(exc)}, 413)
+            return
         if isinstance(exc, (AuthError, ApiError)):
             payload = {"ok": False, "error": exc.message}
             if getattr(exc, "code", ""):
@@ -1000,16 +1015,29 @@ class LogServer(SimpleHTTPRequestHandler):
             else:
                 self.send_error(404)
             return False
-        if "user" not in (module.get("permissions") or []):
+        permissions = {
+            str(item).strip().lower()
+            for item in (module.get("permissions") or [])
+            if str(item).strip()
+        }
+        if not permissions:
             return True
-        if admin_user or self.admin_user() or self.front_user():
+        if admin_user or self.admin_user():
             return True
+        if "user" in permissions and self.front_user():
+            return True
+        if "user" in permissions:
+            if relative is not None:
+                suffix = Path(relative).suffix.lower()
+                if not suffix or suffix == ".html":
+                    self.redirect_to("/")
+                    return False
+            self.send_json({"ok": False, "error": "请先登录"}, 401)
+            return False
         if relative is not None:
-            suffix = Path(relative).suffix.lower()
-            if not suffix or suffix == ".html":
-                self.redirect_to("/")
-                return False
-        self.send_json({"ok": False, "error": "请先登录"}, 401)
+            self.send_denied("需要管理员权限")
+        else:
+            self.send_json({"ok": False, "error": "需要管理员权限"}, 403)
         return False
 
     def _dispatch_module(self, module_id: str, method: str, path: str, query, admin_user) -> None:

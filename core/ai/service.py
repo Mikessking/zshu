@@ -70,12 +70,19 @@ def submit(task: str, user: dict, ip: str, values: dict, meta: dict = None) -> d
                 user.get("username", "") + " · " + summary + " · " + str(exc)[:300],
             )
             raise ApiError(str(exc), 502)
-        store.finish_usage(
+        if not store.finish_usage(
             usage_id,
             True,
             latency_ms=latency,
             model=str(cfg.get("model") or ""),
-        )
+        ):
+            platform_log.write(
+                "WARN",
+                tag,
+                "AI 用量写入失败",
+                user.get("username", "") + " · " + summary
+                + " · 本次调用可能未计入额度",
+            )
     finally:
         usage.release_slot(user["id"])
 

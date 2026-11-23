@@ -35,6 +35,15 @@ final class DeepLinkRouter: ObservableObject {
     }
 
     private func route(for path: String) -> Bool {
+        // 自定义 scheme：zshu://history / cast / me / login 会被拼成 /history 等。
+        if path.hasPrefix("/history") {
+            route = .history
+            return true
+        }
+        if path.hasPrefix("/cast") {
+            route = .cast
+            return true
+        }
         if path.hasPrefix("/m/tianshu/history") {
             route = .history
             return true

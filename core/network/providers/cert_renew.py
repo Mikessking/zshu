@@ -5,7 +5,7 @@
   dns  ：阿里云 DNS-01，需要 AccessKey（推荐；不需要开放 80/443）
   http ：HTTP-01，需要把域名 80 端口放行，并让 IIS 站点根目录可写
 
-续期成功后会把证书写入项目「140证书」并安装到 runtime/tls，
+续期成功后会把证书链写入项目「140证书」、私钥仅安装到 runtime/tls，
 服务会在 30 秒内自动热加载。
 
 所有对外函数都返回 (ok, message)，并且 lego 子进程带硬超时与取消能力，
@@ -240,13 +240,7 @@ def install_cert(cert_file, key_file, issuer_file, domains, quiet=False):
 
     SOURCE_DIR.mkdir(parents=True, exist_ok=True)
     cert_out = SOURCE_DIR / "letsencrypt.pem"
-    key_out = SOURCE_DIR / "letsencrypt.key"
     cert_out.write_text(cert_text.strip() + "\n", encoding="ascii")
-    key_out.write_text(key_text.strip() + "\n", encoding="ascii")
-    try:
-        os.chmod(key_out, 0o600)
-    except Exception:
-        pass
 
     candidate = {
         "origin": str(cert_file),
@@ -265,6 +259,14 @@ def install_cert(cert_file, key_file, issuer_file, domains, quiet=False):
         "key_ok": True,
     }
     tls_cert.install_candidate(candidate, TLS_DIR)
+    # 旧版本会把私钥副本写到 140证书；安装成功后清理，避免私钥存在两份。
+    legacy_key = SOURCE_DIR / "letsencrypt.key"
+    try:
+        if legacy_key.exists():
+            legacy_key.unlink()
+            log("已清理 140证书 中的旧私钥副本，私钥仅保留在 runtime/tls。", quiet)
+    except OSError as exc:
+        log("旧私钥副本清理失败（不影响本次证书安装）：" + str(exc), quiet)
     log(
         "证书已安装：覆盖 " + "、".join(described.get("hosts") or domains)
         + "，到期 " + time.strftime(
@@ -493,6 +495,23 @@ def task_python(quiet=False) -> str:
     return str(candidates[0])
 
 
+def _task_wrapper(python, script, quiet=False):
+    """生成计划任务包装脚本，避免 schtasks /TR 的嵌套引号解析问题。"""
+    wrapper = RUNTIME_DIR / "cert_renew_task.cmd"
+    try:
+        RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+        content = (
+            "@echo off\r\n"
+            "chcp 65001 >nul\r\n"
+            '"' + str(python) + '" "' + str(script) + '" --quiet\r\n'
+        )
+        wrapper.write_text(content, encoding="utf-8", newline="\r\n")
+        return wrapper
+    except Exception as exc:
+        log("生成自动续期任务包装脚本失败：" + str(exc), quiet)
+        return None
+
+
 def install_task(quiet=False):
     python = task_python(quiet=quiet)
     if not python:
@@ -503,7 +522,10 @@ def install_task(quiet=False):
         )
         return False
     script = str(Path(__file__).resolve())
-    task_command = f'"{python}" "{script}" --quiet'
+    wrapper = _task_wrapper(python, script, quiet=quiet)
+    if not wrapper:
+        return False
+    task_command = '"' + str(wrapper) + '"'
     try:
         result = subprocess.run(
             [
@@ -545,6 +567,10 @@ def remove_task(quiet=False):
         log("删除自动续期任务失败：" + str(exc), quiet)
         return False
     if result.returncode == 0:
+        try:
+            (RUNTIME_DIR / "cert_renew_task.cmd").unlink(missing_ok=True)
+        except OSError:
+            pass
         log("已删除自动续期任务：" + TASK_NAME, quiet)
         return True
     log(

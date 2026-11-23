@@ -50,12 +50,13 @@ def _casts(handler, user, query):
     except (TypeError, ValueError):
         offset = 0
     offset = max(0, offset)
+    limit = max(1, min(limit, RECORD_LIMIT_PER_USER))
     casts, total = store.list_user_records(user, limit, offset)
     handler.send_json({
         "ok": True,
         "casts": casts,
         "total": total,
-        "limit": RECORD_LIMIT_PER_USER,
+        "limit": limit,
         "offset": offset,
         "has_more": offset + len(casts) < total,
     })
@@ -66,12 +67,18 @@ def _sync(handler, user, query):
         since = int(query.get("since", ["0"])[0])
     except (TypeError, ValueError):
         since = 0
-    casts, deleted, server_time, has_more = store.sync_records(user, since)
+    try:
+        limit = int(query.get("limit", ["200"])[0])
+    except (TypeError, ValueError):
+        limit = 200
+    limit = max(1, min(limit, 500))
+    casts, deleted, server_time, has_more = store.sync_records(user, since, limit)
     handler.send_json({
         "ok": True,
         "casts": casts,
         "deleted": deleted,
         "server_time": server_time,
+        "limit": limit,
         "has_more": has_more,
     })
 
@@ -141,34 +148,26 @@ def _divination(handler, user):
     content = result["content"]
     model = result["model"]
 
+    # 每次 AI 解卦都新建记录，不覆盖已保存的起卦记录，避免历史问题与解析错位。
     record_id = 0
     try:
-        raw_id = data.get("cast_id")
-        if isinstance(raw_id, int) and not isinstance(raw_id, bool):
-            if store.update_record_analysis(user["id"], raw_id, content, model):
-                record_id = raw_id
+        detail = (
+            values["upper_name"] + "上 " + values["lower_name"] + "下 · 第 "
+            + values["order_no"] + " 卦 · 动爻 " + values["moving"]
+        )
+        record_id = store.insert_record(
+            user["id"],
+            user["username"],
+            values["mode"],
+            engine.clean(data.get("question"), 300),
+            values["ben_name"],
+            detail,
+            vals=store.save_vals(data.get("vals")),
+            analysis=content,
+            ai_model=model,
+        )
     except Exception:
         record_id = 0
-
-    if not record_id:
-        try:
-            detail = (
-                values["upper_name"] + "上 " + values["lower_name"] + "下 · 第 "
-                + values["order_no"] + " 卦 · 动爻 " + values["moving"]
-            )
-            record_id = store.insert_record(
-                user["id"],
-                user["username"],
-                values["mode"],
-                engine.clean(data.get("question"), 300),
-                values["ben_name"],
-                detail,
-                vals=store.save_vals(data.get("vals")),
-                analysis=content,
-                ai_model=model,
-            )
-        except Exception:
-            record_id = 0
 
     handler.send_json({
         "ok": True,
@@ -177,6 +176,7 @@ def _divination(handler, user):
         "remaining": result["remaining"],
         "daily_limit": result["daily_limit"],
         "record_id": record_id,
+        "archived": bool(record_id),
     })
 
 

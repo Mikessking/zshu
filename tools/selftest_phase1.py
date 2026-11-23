@@ -376,6 +376,14 @@ def main() -> int:
         "超管错误密码被拒绝",
         not admin_vault.verify(ADMIN_USER, "WrongPass1"),
     )
+    from core.auth.errors import AuthError
+
+    try:
+        users.register_user(ADMIN_USER, ADMIN_PASS)
+        shadow_blocked = False
+    except AuthError as exc:
+        shadow_blocked = exc.status == 409
+    check("普通注册不能占用超管用户名", shadow_blocked)
 
     if not start_server():
         check("临时服务启动", False, "无法监听端口 " + str(PORT))
@@ -759,6 +767,18 @@ def main() -> int:
     status, raw, _ = http("POST", "/api/v1/auth/refresh", {"refresh_token": refresh_token})
     refreshed = json_of((status, raw, {}))
     check("刷新令牌轮换", status == 200 and refreshed.get("access_token") and refreshed.get("refresh_token") != refresh_token)
+    with __import__("sqlite3").connect(config.USER_DB_PATH) as conn:
+        ttl_row = conn.execute(
+            "SELECT created_at, expires_at, refresh_expires_at FROM sessions "
+            "WHERE refresh_hash != '' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+    check(
+        "刷新令牌 30 天且访问令牌 7 天",
+        bool(ttl_row)
+        and ttl_row[1] - ttl_row[0] == 7 * 86400
+        and ttl_row[2] - ttl_row[0] == 30 * 86400,
+        str(ttl_row),
+    )
     status, raw, _ = http("POST", "/api/v1/auth/logout", headers={
         "Authorization": "Bearer " + str(refreshed.get("access_token") or "")
     })
@@ -1452,7 +1472,7 @@ def main() -> int:
         status, raw, _ = http("GET", "/api/admin/network/" + path, cookie=admin_cookie)
         check("只读网络视图 API /" + path, status == 200)
 
-    secret_key = "sk-selftest-key-1234"
+    secret_key = "sk-selftest-" + "a" * 100 + "1234"
     status, raw, _ = http(
         "POST", "/api/admin/llm/config",
         {"provider": "custom", "base_url": "https://example.com/v1",
@@ -1944,6 +1964,28 @@ def main() -> int:
           and (cert_dst / "server-1.pem").read_text(encoding="utf-8") == "replacement"
           and copied and copied[0].name == "server-1.pem",
           str([path.name for path in copied]))
+
+    import manager.tabs.cert as cert_tab
+
+    check(
+        "证书页签公开接口可用",
+        hasattr(cert_tab, "invalidate_cert_task_cache")
+        and hasattr(cert_tab.tls_cert, "candidate_state"),
+    )
+    sample_candidate = {
+        "cert_text": "x",
+        "key_text": "y",
+        "key_ok": True,
+        "not_before": 0,
+        "not_after": int(time.time()) + 365 * 86400,
+        "hosts": [],
+        "self_signed": False,
+        "chain_count": 2,
+    }
+    check(
+        "证书候选状态可直接调用",
+        cert_tab.tls_cert.candidate_state(sample_candidate, "")[0] is True,
+    )
 
     from core.runtime import process_control
 

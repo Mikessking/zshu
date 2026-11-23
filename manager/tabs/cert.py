@@ -311,7 +311,7 @@ class CertTab:
             reasons = []
             for item in candidates[:6]:
                 name = Path(item.get("source_file") or "").name or "未知文件"
-                _ok, item_reasons = tls_cert._candidate_state(item, host)
+                _ok, item_reasons = tls_cert.candidate_state(item, host)
                 reason = (item_reasons or [item.get("reason") or "不可用"])[0]
                 reasons.append(name + "：" + str(reason))
             messagebox.showerror(
@@ -391,7 +391,7 @@ class CertTab:
             )
             if not chosen:
                 return False, "未找到对应证书文件，请重新扫描。"
-            usable, reasons = tls_cert._candidate_state(chosen, target_host)
+            usable, reasons = tls_cert.candidate_state(chosen, target_host)
             if not usable:
                 # 只有“域名不匹配”允许用户强制应用；过期、缺私钥等仍然阻止。
                 other_blocking = [
@@ -615,7 +615,7 @@ class CertTab:
             except Exception as exc:
                 messagebox.showerror("保存失败", str(exc), parent=win)
                 return
-            _CERT_TASK_CACHE["at"] = 0
+            invalidate_cert_task_cache()
             win.destroy()
             run_test = enabled and messagebox.askyesno(
                 "立即测试", "配置已保存。是否现在申请/续期一次？"
@@ -958,7 +958,7 @@ class CertTab:
             reasons = []
             for item in candidates[:5]:
                 name = Path(item.get("source_file") or "").name or "未知文件"
-                _ok, item_reasons = tls_cert._candidate_state(item, host)
+                _ok, item_reasons = tls_cert.candidate_state(item, host)
                 reason = (item_reasons or [item.get("reason") or "不可用"])[0]
                 reasons.append(name + "：" + str(reason))
             detail = "\n".join(reasons) or "没有读取到证书文件"

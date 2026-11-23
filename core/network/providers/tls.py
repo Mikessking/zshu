@@ -22,6 +22,7 @@ import secrets
 import shutil
 import socket
 import ssl
+import subprocess
 import tempfile
 import time
 import zipfile
@@ -261,15 +262,6 @@ def collect_hosts(public_host=""):
                 hosts.append(info[4][0])
     except Exception:
         pass
-    try:
-        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            probe.connect(("8.8.8.8", 80))
-            hosts.append(probe.getsockname()[0])
-        finally:
-            probe.close()
-    except OSError:
-        pass
     return normalize_hosts(hosts)
 
 
@@ -334,6 +326,37 @@ def set_allow_self_signed(tls_dir, enabled=True):
     return bool(enabled)
 
 
+def _harden_key_acl(path) -> None:
+    """私钥文件只允许当前用户、SYSTEM 与管理员组读取。"""
+    path = Path(path)
+    if not path.exists():
+        return
+    if os.name != "nt":
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+        return
+    user = os.environ.get("USERNAME") or ""
+    args = ["icacls", str(path), "/inheritance:r", "/grant:r"]
+    if user:
+        args.append(user + ":R")
+    # 使用内置 SID，避免中文系统上本地化组名无法解析。
+    args.extend(["*S-1-5-18:F", "*S-1-5-32-544:F"])
+    try:
+        subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            encoding="mbcs",
+            errors="replace",
+            timeout=10,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except Exception:
+        pass
+
+
 def _write_text(path, text, mode=None, encoding="ascii"):
     temp = path.with_name(path.name + ".tmp")
     temp.write_text(text, encoding=encoding)
@@ -343,6 +366,8 @@ def _write_text(path, text, mode=None, encoding="ascii"):
         except Exception:
             pass
     os.replace(temp, path)
+    if mode is not None:
+        _harden_key_acl(path)
 
 
 # ---------------------------------------------------------------------------
@@ -750,7 +775,7 @@ def collect_candidates(tls_dir, source_dir=None):
     return results
 
 
-def _candidate_state(candidate, host, now=None):
+def candidate_state(candidate, host, now=None):
     now = int(now or time.time())
     if candidate.get("unsupported"):
         return False, [candidate.get("reason") or "格式不受支持"]
@@ -783,7 +808,7 @@ def pick_best_candidate(candidates, host):
     now = time.time()
     best, best_score = None, None
     for candidate in candidates:
-        usable, _reasons = _candidate_state(candidate, host, now)
+        usable, _reasons = candidate_state(candidate, host, now)
         if not usable:
             continue
         score = (
@@ -830,7 +855,12 @@ def _backup_current(tls_dir):
         stamp = time.strftime("%Y%m%d-%H%M%S")
         shutil.copy2(cert_path, archive / ("cert-" + stamp + ".pem"))
         if key_path.exists():
-            shutil.copy2(key_path, archive / ("key-" + stamp + ".pem"))
+            key_backup = archive / ("key-" + stamp + ".pem")
+            shutil.copy2(key_path, key_backup)
+            _harden_key_acl(key_backup)
+    except Exception as exc:
+        raise CertError("旧证书备份失败，已中止安装：" + str(exc)) from exc
+    try:
         backups = sorted(archive.glob("cert-*.pem"))
         for extra in backups[:-20]:
             try:
@@ -1386,7 +1416,7 @@ def build_report(tls_dir, source_dir=None, host="", listening=False):
 
     sources, usable_any = [], False
     for candidate in candidates:
-        usable, reasons = _candidate_state(candidate, host, now)
+        usable, reasons = candidate_state(candidate, host, now)
         if usable:
             usable_any = True
         not_after = int(candidate.get("not_after") or 0)

@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import com.example.zshu.MainActivity
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import java.util.UUID
 
 class ZshuMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
@@ -27,9 +28,11 @@ class ZshuMessagingService : FirebaseMessagingService() {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             if (!deepLink.isNullOrBlank()) data = Uri.parse(deepLink)
         }
+        // 每条通知使用独立 id，并同时作为 PendingIntent requestCode，避免点旧通知跳到最新深链。
+        val notificationId = notificationId(message.messageId)
         val pendingIntent = PendingIntent.getActivity(
             this,
-            0,
+            notificationId,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -46,10 +49,13 @@ class ZshuMessagingService : FirebaseMessagingService() {
             Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED
         if (allowed) {
-            NotificationManagerCompat.from(this).notify(
-                (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
-                notification
-            )
+            NotificationManagerCompat.from(this).notify(notificationId, notification)
         }
+    }
+
+    private fun notificationId(messageId: String?): Int {
+        val raw = messageId?.hashCode() ?: UUID.randomUUID().hashCode()
+        val id = raw and Int.MAX_VALUE
+        return if (id == 0) 1 else id
     }
 }

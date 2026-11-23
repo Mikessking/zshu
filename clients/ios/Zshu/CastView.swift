@@ -26,7 +26,7 @@ struct CastView: View {
                 }
                 if let result {
                     Section("卦象") {
-                        Text(result.name)
+                        Text(result.ben.name ?? "未知卦象")
                             .font(.title3.bold())
                         if let detail = result.detail {
                             Text(detail)

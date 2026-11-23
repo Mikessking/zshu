@@ -1,6 +1,10 @@
 """核心通用错误类型。"""
 
 
+class PayloadTooLarge(ValueError):
+    """请求体超过服务端允许大小；HTTP 层返回 413。"""
+
+
 class ApiError(Exception):
     """带 HTTP 状态码的业务错误，供 HTTP 层直接返回 JSON。
 

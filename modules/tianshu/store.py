@@ -152,17 +152,6 @@ def insert_record(
     return record_id
 
 
-def update_record_analysis(user_id: int, record_id: int, analysis: str, ai_model: str) -> bool:
-    ensure_db()
-    with connect() as conn:
-        cur = conn.execute(
-            "UPDATE records SET analysis = ?, ai_at = ?, ai_model = ? "
-            "WHERE id = ? AND user_id = ?",
-            (analysis, int(time.time() * 1000), ai_model, record_id, user_id),
-        )
-        return cur.rowcount > 0
-
-
 def list_user_records(user: dict, limit: int = 10, offset: int = 0) -> tuple:
     ensure_db()
     limit = max(1, min(int(limit or 10), RECORD_LIMIT_PER_USER))
@@ -222,8 +211,9 @@ def sync_records(user: dict, since_ms: int = 0, limit: int = 200) -> tuple:
     ensure_db()
     since = max(0, int(since_ms or 0))
     limit = max(1, min(int(limit or 200), 500))
-    # 游标必须在查询前取，避免漏掉查询与返回之间新建的记录。
-    now_ms = int(time.time() * 1000)
+    # 游标回退 1ms：同一毫秒内查询后新增/删除的记录下次仍能取到；
+    # 客户端按 id/墓碑去重，重叠 1ms 不会造成数据重复。
+    now_ms = max(0, int(time.time() * 1000) - 1)
     with connect() as conn:
         conn.row_factory = sqlite3.Row
         rows = conn.execute(

@@ -102,23 +102,27 @@ def finish_usage(
     latency_ms: int = 0,
     tokens: int = 0,
     model: str = "",
-) -> None:
+) -> bool:
+    """写入调用结果；失败返回 False，由调用方记录告警，避免静默吞错。"""
     ensure_db()
-    try:
-        with connect() as conn:
-            conn.execute(
-                "UPDATE ai_usage SET ok = ?, latency_ms = ?, tokens = ?, model = ? "
-                "WHERE id = ?",
-                (
-                    1 if ok else 0,
-                    max(0, int(latency_ms)),
-                    max(0, int(tokens)),
-                    str(model or "")[:64],
-                    int(usage_id),
-                ),
-            )
-    except Exception:
-        pass
+    for attempt in (1, 2):
+        try:
+            with connect() as conn:
+                conn.execute(
+                    "UPDATE ai_usage SET ok = ?, latency_ms = ?, tokens = ?, model = ? "
+                    "WHERE id = ?",
+                    (
+                        1 if ok else 0,
+                        max(0, int(latency_ms)),
+                        max(0, int(tokens)),
+                        str(model or "")[:64],
+                        int(usage_id),
+                    ),
+                )
+            return True
+        except Exception:
+            if attempt == 2:
+                return False
 
 
 def delete_user_data(user_id: int) -> dict:
