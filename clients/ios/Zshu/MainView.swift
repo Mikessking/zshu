@@ -16,6 +16,9 @@ struct MainView: View {
             ProfileView()
                 .tabItem { Label("我的", systemImage: "person") }
                 .tag(2)
+            TianyouLobbyView()
+                .tabItem { Label("天游", systemImage: "gamecontroller") }
+                .tag(3)
         }
         .onReceive(router.$route) { route in
             switch route {

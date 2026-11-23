@@ -74,4 +74,34 @@ interface ZshuApi {
 
     @GET("api/v1/app/config")
     suspend fun appConfig(): AppConfigResponse
+
+    @GET("api/v1/modules/tianyou/lobby")
+    suspend fun tianyouLobby(): TianyouLobbyResponse
+
+    @POST("api/v1/modules/tianyou/games/{gameId}/start")
+    suspend fun tianyouStart(
+        @Path("gameId") gameId: String,
+        @Body body: TianyouStartRequest
+    ): TianyouStartResponse
+
+    @POST("api/v1/modules/tianyou/games/{gameId}/action")
+    suspend fun tianyouAction(
+        @Path("gameId") gameId: String,
+        @Body body: TianyouActionRequest
+    ): TianyouActionResponse
+
+    @GET("api/v1/modules/tianyou/sessions/{id}")
+    suspend fun tianyouSession(@Path("id") id: Int): TianyouSessionResponse
+
+    @GET("api/v1/modules/tianyou/items")
+    suspend fun tianyouItems(): TianyouItemsResponse
+
+    @POST("api/v1/modules/tianyou/exchange")
+    suspend fun tianyouExchange(@Body body: TianyouExchangeRequest): TianyouExchangeResponse
+
+    @GET("api/v1/modules/tianyou/ledger")
+    suspend fun tianyouLedger(
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int
+    ): TianyouLedgerResponse
 }

@@ -34,7 +34,7 @@ core/http_server.py(监听 network.db public.port，默认 8787)
      ┌───────────────┼────────────────┬──────────────────┐
      ▼               ▼                ▼                  ▼
  core/portal    core/personal    core/admin         modules/<id>
- core/auth      core/users       core/network       (天枢…)
+ core/auth      core/users       core/network       (天枢/天游…)
  core/sessions  core/settings    ├─ public_access
  core/logging   core/modules     ├─ gateway
                                 ├─ providers/{tls,cert_renew,esa}
@@ -90,6 +90,11 @@ D:\zshu\
       module.json backend.py engine.py cast.py store.py
       frontend/index.html history.html common.js
       data/tianshu.db
+    tianyou/                天游模块（可卸载）
+      module.json backend.py store.py economy.py
+      games/                游戏注册表 + guess.py / memory.py
+      frontend/index.html guess.html memory.html items.html ledger.html
+      data/tianyou.db
     _template/              新模块模板（复制后修改 module.json）
   manager/
     app.py                  窗口、托盘生命周期、后台检测、八页签装配与超管登录门禁
@@ -154,6 +159,8 @@ D:\zshu\
 | `/admin/network/dns` | DNS/TLS 检查 | 管理员 |
 | `/m/tianshu/` | 天枢入口；未登录 302 到 `/` | 登录用户 |
 | `/m/tianshu/history` | 我的问卦记录；未登录 302 到 `/` | 登录用户 |
+| `/m/tianyou/` | 天游大厅；未登录 302 到 `/` | 登录用户 |
+| `/m/tianyou/guess.html`、`memory.html`、`items.html`、`ledger.html` | 猜数字、记忆翻牌、道具兑换与金币流水页面 | 登录用户 |
 | `/m/<module_id>/...` | 模块前端静态文件；`permissions` 含 `user` 时未登录 302 到 `/` | 按模块清单 |
 | `POST /api/v1/modules/tianshu/cast` | 服务端起卦：`random` / `coin` / `number`，可选 `save=true` 写入记录 | 登录用户 |
 | `GET /api/v1/modules/tianshu/casts` | 问卦记录分页：`limit` / `offset` / `has_more` | 登录用户 |
@@ -161,6 +168,13 @@ D:\zshu\
 | `GET /api/v1/modules/tianshu/ai/divination/quota` | AI 额度；由天枢网关转发到内部 AI 模块 | 登录用户 |
 | `POST /api/v1/modules/tianshu/ai/divination` | AI 解卦统一入口；内部 AI 模块完成调用后返回 | 登录用户 |
 | `GET /api/v1/modules/tianshu/ai/prompt-template` | 只读提示词模板 | 登录用户 |
+| `GET /api/v1/modules/tianyou/status` | 天游只读状态；管理员额外返回钱包、今日对局、奖励与账本规模 | 登录用户 / 管理员 |
+| `GET /api/v1/modules/tianyou/lobby` | 天游大厅：钱包、每日进度、玩法、进行中对局与已拥有道具 | 登录用户 |
+| `POST /api/v1/modules/tianyou/games/<game_id>/start` | 开始一局（`request_id` 幂等；玩法 `guess` / `memory`） | 登录用户 |
+| `POST /api/v1/modules/tianyou/games/<game_id>/action` | 提交操作：猜数字 `guess`、翻牌 `index`；服务端判定与发奖 | 登录用户 |
+| `GET /api/v1/modules/tianyou/sessions/<id>` | 恢复本人进行中的对局 | 登录用户 |
+| `GET /api/v1/modules/tianyou/wallet` / `ledger` / `items` | 钱包、金币流水与虚拟道具目录 | 登录用户 |
+| `POST /api/v1/modules/tianyou/exchange` | 兑换虚拟道具（`request_id` 幂等，仅扣金币） | 登录用户 |
 | `GET /api/v1/app/config` | App 配置、最低版本、隐私/条款/支持地址 | 公开 |
 | `POST /api/v1/auth/password` | App 改密；返回新的 access/refresh Token | 登录用户 |
 | `GET /api/v1/me/sessions` | 当前账号有效登录设备（标记 current） | 登录用户 |
@@ -252,6 +266,7 @@ D:\zshu\
 | 平台设置、访问统计 | data/logs.db | core/settings、core/admin |
 | 平台日志 | data/journal.db | core/logging |
 | 天枢问卦 | modules/tianshu/data/tianshu.db | 仅 modules/tianshu（管理端只读查询走注册视图） |
+| 天游对局、金币账本、道具与库存 | modules/tianyou/data/tianyou.db | 仅 modules/tianyou（管理端只读查询走注册视图） |
 | AI 调用与额度 | data/ai.db | 仅 core.ai（无对外路由；天枢网关只转发结果） |
 | 公网、ESA、审计 | core/network/data/network.db | core/network |
 | 证书文件 | runtime/tls | core/network/providers/tls |
@@ -355,6 +370,7 @@ AccessKey 永不出现在网页响应或日志中。
 | 公网/网关 | `/admin/network/*` | core/network/* | `/api/admin/network*` | network.db | 7 个只读视图 | 否 |
 | 本机管理器 | — | manager/*、manager_gui.py | 本地直调 core | network.db、data/admins.db | 8 个页签 | 否 |
 | 天枢 | `/m/tianshu/` | modules/tianshu/* | `/api/casts`（GET 读取，POST 已下线）、`/api/ai/*` 与 `/api/prompt-template`（已下线 410）、`/api/v1/modules/tianshu/cast`、`/api/admin/records`、`/api/v1/modules/tianshu/*`（含 AI 网关） | tianshu.db | 5 个天枢视图 | 是 |
+| 天游 | `/m/tianyou/` | modules/tianyou/* | `/api/v1/modules/tianyou/*`（大厅、对局、钱包、流水、道具、兑换） | tianyou.db | 1 个天游视图 | 是 |
 | 新模块模板 | — | modules/_template/* | — | 模块自建 | 模块清单 | 是（模板保留） |
 
 ## 11. 新增/删除/重命名模块与目录
@@ -476,6 +492,7 @@ AccessKey 永不出现在网页响应或日志中。
     {"id": "data.admins", "name": "超管会话库", "type": "data", "route": "", "path": "data/admins.db", "api_prefix": "", "data_path": "", "admin_views": [], "removable": false, "status": "active", "description": "超管会话与一次性票据"},
     {"id": "core.ai", "name": "内部 AI 模块", "type": "core", "route": "", "path": "core/ai", "api_prefix": "", "data_path": "data/ai.db", "admin_views": [], "removable": false, "status": "active", "description": "统一 AI 提交、额度、提示词与用量；无任何对外路由，仅业务模块内部调用"},
     {"id": "modules.tianshu", "name": "天枢", "type": "module", "route": "/m/tianshu/", "path": "modules/tianshu", "api_prefix": "/api/v1/modules/tianshu", "data_path": "modules/tianshu/data/tianshu.db", "admin_views": ["tianshu-overview", "tianshu-logs", "tianshu-llm", "tianshu-network", "tianshu-users"], "removable": true, "status": "active", "description": "起卦、/cast、问卦历史；AI 解卦委托内部 core.ai 模块"},
+    {"id": "modules.tianyou", "name": "天游", "type": "module", "route": "/m/tianyou/", "path": "modules/tianyou", "api_prefix": "/api/v1/modules/tianyou", "data_path": "modules/tianyou/data/tianyou.db", "admin_views": ["tianyou-overview"], "removable": true, "status": "active", "description": "游戏大厅、猜数字、记忆翻牌、金币与虚拟道具兑换"},
     {"id": "modules.template", "name": "模块模板", "type": "module", "route": "", "path": "modules/_template", "api_prefix": "/api/v1/modules/demo", "data_path": "modules/_template/data", "admin_views": ["demo-overview"], "removable": true, "status": "reserved", "description": "新模块模板，不参与运行时扫描"},
     {"id": "docs.app_api", "name": "App API 契约", "type": "docs", "route": "", "path": "docs/app-api.md", "api_prefix": "", "data_path": "", "admin_views": [], "removable": false, "status": "active", "description": "iOS/Android 客户端认证、起卦、记录、推送、深链与错误码契约"},
     {"id": "clients.android", "name": "Android 客户端", "type": "client", "route": "", "path": "clients/android", "api_prefix": "", "data_path": "", "admin_views": [], "removable": false, "status": "active", "description": "Kotlin + Compose：登录、起卦、离线缓存、FCM 与深链"},

@@ -201,6 +201,40 @@ class ZshuRepository(context: Context = ZshuApp.instance) {
         withContext(Dispatchers.IO) { cache.clear(userId) }
     }
 
+    suspend fun tianyouLobby(): TianyouLobbyResponse = call { api.tianyouLobby() }
+
+    suspend fun tianyouStart(gameId: String, requestId: String): TianyouStartResponse =
+        call { api.tianyouStart(gameId, TianyouStartRequest(requestId)) }
+
+    suspend fun tianyouAction(
+        gameId: String,
+        sessionId: Int,
+        requestId: String,
+        guess: Int? = null,
+        index: Int? = null
+    ): TianyouActionResponse = call {
+        api.tianyouAction(
+            gameId,
+            TianyouActionRequest(
+                sessionId = sessionId,
+                requestId = requestId,
+                guess = guess,
+                index = index
+            )
+        )
+    }
+
+    suspend fun tianyouSession(id: Int): TianyouSessionResponse =
+        call { api.tianyouSession(id) }
+
+    suspend fun tianyouItems(): TianyouItemsResponse = call { api.tianyouItems() }
+
+    suspend fun tianyouExchange(itemId: String, requestId: String): TianyouExchangeResponse =
+        call { api.tianyouExchange(TianyouExchangeRequest(itemId, requestId)) }
+
+    suspend fun tianyouLedger(limit: Int = 20, offset: Int = 0): TianyouLedgerResponse =
+        call { api.tianyouLedger(limit, offset) }
+
     private suspend fun <T> call(
         allowRefresh: Boolean = true,
         block: suspend () -> T

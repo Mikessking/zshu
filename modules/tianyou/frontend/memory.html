@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天游 · 记忆翻牌</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23d9a84e'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23152027' font-family='sans-serif'%3E%E6%B8%B8%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/m/tianyou/tianyou.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <a class="brand" href="/m/tianyou/">
+      <span class="brand-mark">游</span>
+      <span><strong>天游</strong><small>记忆翻牌</small></span>
+    </a>
+    <nav class="nav">
+      <a href="/m/tianyou/">大厅</a>
+      <a href="/m/tianyou/items.html">道具兑换</a>
+      <span class="coin-chip">金币 <b id="coinBalance">—</b></span>
+    </nav>
+  </header>
+
+  <section class="panel stage">
+    <div class="stage-head">
+      <div>
+        <h1>记忆翻牌</h1>
+        <p class="muted">翻开 4×4 牌阵，找出全部 8 对相同的牌。配对尝试越少，奖励越高。</p>
+      </div>
+      <a class="btn btn-ghost btn-small" href="/m/tianyou/">返回大厅</a>
+    </div>
+
+    <p id="errorBox" class="notice error" hidden></p>
+
+    <div id="startPane">
+      <p class="muted">牌面由服务端洗牌并保存，前端只负责翻开与展示。</p>
+      <button id="startBtn" class="btn btn-primary btn-block" type="button">开始一局</button>
+    </div>
+
+    <div id="gamePane" hidden>
+      <div class="meta-grid">
+        <div><span>已配对</span><b id="matchedText">—</b></div>
+        <div><span>配对尝试</span><b id="attemptText">—</b></div>
+        <div><span>状态</span><b id="stateText">—</b></div>
+      </div>
+      <div id="memoryGrid" class="memory-grid"></div>
+      <div id="result" class="result-box" hidden></div>
+    </div>
+  </section>
+
+  <section class="panel note-panel">
+    奖励规则：8 次配对完成可得 50 金币；之后每多一次尝试减少 3 金币，最低 10 金币。每日奖励有上限。
+  </section>
+</div>
+
+<script src="/m/tianyou/common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var T = window.Tianyou;
+  var session = null;
+  var state = null;
+  var values = {};
+  var busy = false;
+  var timer = null;
+  var sessionId = Number(new URLSearchParams(window.location.search).get('session') || 0);
+  var grid = document.getElementById('memoryGrid');
+
+  function showError(message) {
+    T.showError('errorBox', message || '');
+  }
+
+  function matchedSet() {
+    return new Set((state && state.matched) || []);
+  }
+
+  function renderGrid() {
+    if (!state) return;
+    var matched = matchedSet();
+    grid.textContent = '';
+    var cells = Number(state.cells || 16);
+    for (var index = 0; index < cells; index += 1) {
+      var button = T.make('button', 'memory-card');
+      button.type = 'button';
+      button.dataset.index = String(index);
+      var text = '';
+      if (matched.has(index)) {
+        button.classList.add('matched');
+        text = values[index] != null ? values[index] : '已';
+      } else if (values[index] != null) {
+        button.classList.add('revealed');
+        text = values[index];
+      } else if (state.first === index) {
+        button.classList.add('revealed');
+        text = '?';
+      }
+      button.appendChild(T.make('span', '', text));
+      button.disabled = busy || !session || session.status !== 'active' || matched.has(index);
+      button.addEventListener('click', function () { flip(Number(this.dataset.index)); });
+      grid.appendChild(button);
+    }
+  }
+
+  function renderMeta() {
+    var matched = matchedSet();
+    T.setText('matchedText', matched.size / 2 + ' / ' + (state.total || 8));
+    T.setText('attemptText', (state.attempts || 0) + ' 次');
+    T.setText('stateText', session && session.status === 'active' ? '进行中' : '已结束');
+  }
+
+  function renderResult() {
+    var box = document.getElementById('result');
+    if (!box) return;
+    if (!session || session.status === 'active') {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    box.textContent = '';
+    box.className = 'result-box' + (session.status === 'won' ? '' : ' lost');
+    box.appendChild(T.make('h2', '', session.status === 'won' ? '全部配对完成' : '本局结束'));
+    box.appendChild(T.make('p', '', '共用了 ' + (state.attempts || 0) + ' 次配对尝试。'));
+    box.appendChild(T.make('div', 'reward', '+' + T.formatCoins(session.reward || 0) + ' 金币'));
+    var actions = T.make('div', 'actions');
+    var again = T.make('button', 'btn btn-primary', '再来一局');
+    again.type = 'button';
+    again.addEventListener('click', startGame);
+    var back = T.make('a', 'btn btn-ghost', '回大厅');
+    back.href = '/m/tianyou/';
+    actions.appendChild(again);
+    actions.appendChild(back);
+    box.appendChild(actions);
+  }
+
+  function render() {
+    if (!session || !state) return;
+    document.getElementById('startPane').hidden = true;
+    document.getElementById('gamePane').hidden = false;
+    renderMeta();
+    renderGrid();
+    renderResult();
+  }
+
+  function applySession(data) {
+    session = data.session;
+    state = session.state || {};
+    if (data.wallet) T.setBalance(data.wallet.coins);
+    render();
+  }
+
+  async function startGame() {
+    if (busy) return;
+    showError('');
+    var button = document.getElementById('startBtn');
+    T.setBusy(button, true, '正在开始…');
+    try {
+      var data = await T.api('/games/memory/start', {
+        method: 'POST',
+        body: { request_id: T.requestId() }
+      });
+      values = {};
+      if (timer) clearTimeout(timer);
+      applySession(data);
+      sessionId = data.session.id;
+      window.history.replaceState(null, '', '/m/tianyou/memory.html?session=' + encodeURIComponent(sessionId));
+    } catch (error) {
+      showError(T.errorText(error));
+    } finally {
+      T.setBusy(button, false);
+    }
+  }
+
+  async function loadSession() {
+    if (!sessionId) {
+      document.getElementById('startPane').hidden = false;
+      return;
+    }
+    try {
+      var data = await T.api('/sessions/' + encodeURIComponent(sessionId));
+      applySession(data);
+    } catch (error) {
+      showError(T.errorText(error));
+      document.getElementById('startPane').hidden = false;
+      document.getElementById('gamePane').hidden = true;
+    }
+  }
+
+  async function flip(index) {
+    if (busy || !session || session.status !== 'active') return;
+    if (values[index] != null) return;
+    showError('');
+    busy = true;
+    renderGrid();
+    try {
+      var data = await T.api('/games/memory/action', {
+        method: 'POST',
+        body: {
+          session_id: session.id,
+          request_id: T.requestId(),
+          index: index
+        }
+      });
+      var result = data.result || {};
+      (result.revealed || []).forEach(function (card) {
+        values[card.index] = card.value;
+      });
+      session = data.session;
+      state = session.state || {};
+      if (data.wallet) T.setBalance(data.wallet.coins);
+      if (session.status !== 'active') {
+        session.reward = data.reward != null ? data.reward : session.reward;
+        if (data.reward_capped) {
+          showError('今日金币奖励已达上限，本局未再发放金币。');
+        }
+        busy = false;
+        render();
+        return;
+      }
+      if (result.pair) {
+        busy = false;
+        render();
+        return;
+      }
+      if ((result.revealed || []).length < 2) {
+        // 只翻开第一张时保持牌面可见，等待玩家选择第二张。
+        busy = false;
+        render();
+        return;
+      }
+      render();
+      timer = setTimeout(function () {
+        (result.revealed || []).forEach(function (card) {
+          if (!(matchedSet().has(card.index))) delete values[card.index];
+        });
+        busy = false;
+        render();
+      }, 850);
+    } catch (error) {
+      busy = false;
+      showError(T.errorText(error));
+      if (error.code === 'session_expired' || error.code === 'session_finished') {
+        document.getElementById('startPane').hidden = false;
+        document.getElementById('gamePane').hidden = true;
+      } else {
+        render();
+      }
+    }
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  loadSession();
+})();
+</script>
+</body>
+</html>

@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.zshu.data.User
 import com.example.zshu.deeplink.AppRoute
 import com.example.zshu.deeplink.DeepLinkBus
+import com.example.zshu.ui.tianyou.TianyouScreen
 
 @Composable
 fun MainScreen(
@@ -118,6 +120,12 @@ fun MainScreen(
                     icon = { Icon(Icons.Filled.Person, contentDescription = null) },
                     label = { Text("我的") }
                 )
+                NavigationBarItem(
+                    selected = tab == 3,
+                    onClick = { tab = 3; detailId = 0; profilePage = "" },
+                    icon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+                    label = { Text("天游") }
+                )
             }
         }
     ) { padding ->
@@ -134,7 +142,7 @@ fun MainScreen(
                 } else {
                     HistoryScreen(userId = user.id, onOpen = { detailId = it })
                 }
-                else -> when (profilePage) {
+                2 -> when (profilePage) {
                     PROFILE_PASSWORD -> PasswordChangeScreen(
                         deviceId = deviceId,
                         onBack = { profilePage = "" }
@@ -153,6 +161,7 @@ fun MainScreen(
                         onLogout = onLogout
                     )
                 }
+                else -> TianyouScreen()
             }
         }
     }

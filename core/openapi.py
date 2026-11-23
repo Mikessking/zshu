@@ -12,7 +12,7 @@ TAGS = [
     {"name": "system", "description": "健康检查与接口描述"},
     {"name": "auth", "description": "注册、登录、Token 与会话"},
     {"name": "account", "description": "个人资料、偏好、设备、推送与注销"},
-    {"name": "modules", "description": "模块清单与天枢业务接口"},
+    {"name": "modules", "description": "模块清单、天枢与天游业务接口"},
 ]
 
 ERROR_RESPONSES = {
@@ -453,6 +453,103 @@ def spec() -> dict:
                 "当前提示词模板", "modules", BEARER + COOKIE,
                 {"200": {"description": "template"}, **error},
                 get={},
+            ),
+            "/api/v1/modules/tianyou/status": _path(
+                "天游只读状态", "modules", BEARER + COOKIE,
+                {"200": {"description": "版本、玩法数量；管理员额外返回钱包、今日对局、奖励与账本规模"}, **error},
+                get={},
+            ),
+            "/api/v1/modules/tianyou/lobby": _path(
+                "天游大厅", "modules", BEARER + COOKIE,
+                {"200": {"description": "钱包、每日进度、玩法清单、进行中的对局与已拥有道具"}, **error},
+                get={},
+            ),
+            "/api/v1/modules/tianyou/wallet": _path(
+                "天游钱包与每日进度", "modules", BEARER + COOKIE,
+                {"200": {"description": "wallet / daily"}, **error},
+                get={},
+            ),
+            "/api/v1/modules/tianyou/ledger": _path(
+                "天游金币流水", "modules", BEARER + COOKIE,
+                {"200": {"description": "entries / total / limit / offset / has_more"}, **error},
+                get={"parameters": [
+                    {
+                        "name": "limit", "in": "query",
+                        "schema": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+                    },
+                    offset_param,
+                ]},
+            ),
+            "/api/v1/modules/tianyou/items": _path(
+                "天游道具目录", "modules", BEARER + COOKIE,
+                {"200": {"description": "items（含 owned 标记）、wallet 与已拥有道具"}, **error},
+                get={},
+            ),
+            "/api/v1/modules/tianyou/sessions/{session_id}": _path(
+                "恢复本人对局", "modules", BEARER + COOKIE,
+                {"200": {"description": "session（脱敏状态）、wallet、daily"}, **error},
+                get={"parameters": [{
+                    "name": "session_id", "in": "path", "required": True,
+                    "schema": {"type": "integer", "minimum": 1},
+                }]},
+            ),
+            "/api/v1/modules/tianyou/games/{game_id}/start": _path(
+                "开始一局", "modules", BEARER + COOKIE,
+                {"200": {"description": "session、wallet、daily；request_id 幂等"}, **error},
+                post={
+                    "parameters": [{
+                        "name": "game_id", "in": "path", "required": True,
+                        "schema": {"type": "string", "enum": ["guess", "memory"]},
+                    }],
+                    "requestBody": {
+                        "required": True,
+                        "content": {"application/json": {"schema": {
+                            "type": "object",
+                            "required": ["request_id"],
+                            "properties": {"request_id": {"type": "string", "minLength": 8, "maxLength": 64}},
+                        }}},
+                    },
+                },
+            ),
+            "/api/v1/modules/tianyou/games/{game_id}/action": _path(
+                "提交游戏操作", "modules", BEARER + COOKIE,
+                {"200": {"description": "session、result、reward、reward_capped、wallet、daily；request_id 幂等"}, **error},
+                post={
+                    "parameters": [{
+                        "name": "game_id", "in": "path", "required": True,
+                        "schema": {"type": "string", "enum": ["guess", "memory"]},
+                    }],
+                    "requestBody": {
+                        "required": True,
+                        "content": {"application/json": {"schema": {
+                            "type": "object",
+                            "required": ["session_id", "request_id"],
+                            "properties": {
+                                "session_id": {"type": "integer", "minimum": 1},
+                                "request_id": {"type": "string", "minLength": 8, "maxLength": 64},
+                                "guess": {"type": "integer", "minimum": 1, "maximum": 100, "description": "猜数字玩法使用"},
+                                "index": {"type": "integer", "minimum": 0, "maximum": 15, "description": "记忆翻牌玩法使用"},
+                            },
+                        }}},
+                    },
+                },
+            ),
+            "/api/v1/modules/tianyou/exchange": _path(
+                "兑换虚拟道具", "modules", BEARER + COOKIE,
+                {"200": {"description": "item、wallet、inventory；request_id 幂等"}, **error},
+                post={
+                    "requestBody": {
+                        "required": True,
+                        "content": {"application/json": {"schema": {
+                            "type": "object",
+                            "required": ["item_id", "request_id"],
+                            "properties": {
+                                "item_id": {"type": "string", "maxLength": 64},
+                                "request_id": {"type": "string", "minLength": 8, "maxLength": 64},
+                            },
+                        }}},
+                    },
+                },
             ),
         },
     }

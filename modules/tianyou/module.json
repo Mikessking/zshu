@@ -1,0 +1,31 @@
+{
+  "id": "tianyou",
+  "name": "天游",
+  "version": "1.0.0",
+  "description": "游戏大厅、猜数字、记忆翻牌、金币与虚拟道具兑换",
+  "entry": "/m/tianyou/",
+  "api_prefix": "/api/v1/modules/tianyou",
+  "legacy_api": [],
+  "permissions": ["user"],
+  "clients": {
+    "web": {"entry": "/m/tianyou/", "enabled": true},
+    "app": {"entry": "/m/tianyou/", "enabled": true}
+  },
+  "data": {
+    "db": "data/tianyou.db",
+    "db_env": "MEIHUA_TIANYOU_DB",
+    "schema_version": 1,
+    "views": ["wallets", "ledger", "sessions", "inventory"]
+  },
+  "admin_views": [
+    {
+      "id": "tianyou-overview",
+      "slug": "overview",
+      "name": "天游概览",
+      "index": "一",
+      "title": "天游 · 运行概览",
+      "sub": "游戏数量、今日游玩、金币发放与账本规模"
+    }
+  ],
+  "min_app_version": "0.1.0"
+}

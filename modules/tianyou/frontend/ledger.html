@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天游 · 金币流水</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23d9a84e'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23152027' font-family='sans-serif'%3E%E6%B8%B8%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/m/tianyou/tianyou.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <a class="brand" href="/m/tianyou/">
+      <span class="brand-mark">游</span>
+      <span><strong>天游</strong><small>金币流水</small></span>
+    </a>
+    <nav class="nav">
+      <a href="/m/tianyou/">大厅</a>
+      <a href="/m/tianyou/items.html">道具兑换</a>
+      <span class="coin-chip">金币 <b id="coinBalance">—</b></span>
+    </nav>
+  </header>
+
+  <section class="panel stage">
+    <div class="stage-head">
+      <div>
+        <h1>金币流水</h1>
+        <p class="muted">每一笔金币变动都由服务端记录，包含时间、类型、金额与变动后余额。</p>
+      </div>
+      <a class="btn btn-ghost btn-small" href="/m/tianyou/">返回大厅</a>
+    </div>
+
+    <p id="errorBox" class="notice error" hidden></p>
+
+    <div class="meta-grid">
+      <div><span>当前金币</span><b id="walletCoins">—</b></div>
+      <div><span>记录总数</span><b id="totalText">—</b></div>
+      <div><span>统计范围</span><b>本账号</b></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>类型</th>
+            <th>变动</th>
+            <th>余额</th>
+            <th>备注</th>
+          </tr>
+        </thead>
+        <tbody id="ledgerBody"></tbody>
+      </table>
+      <div id="emptyState" class="table-empty" hidden>暂无金币记录，先去玩一局吧。</div>
+    </div>
+
+    <div class="actions">
+      <button id="moreBtn" class="btn btn-ghost" type="button" hidden>加载更多</button>
+    </div>
+  </section>
+</div>
+
+<script src="/m/tianyou/common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var T = window.Tianyou;
+  var limit = 20;
+  var offset = 0;
+  var total = 0;
+  var loading = false;
+
+  function row(entry) {
+    var tr = document.createElement('tr');
+    tr.appendChild(T.make('td', '', T.formatTime(entry.ts)));
+    tr.appendChild(T.make('td', '', T.kindLabel(entry.kind)));
+    var amount = Number(entry.amount || 0);
+    tr.appendChild(T.make('td', amount >= 0 ? 'amount-plus' : 'amount-minus',
+      (amount > 0 ? '+' : '') + T.formatCoins(amount)));
+    tr.appendChild(T.make('td', '', T.formatCoins(entry.balance_after)));
+    tr.appendChild(T.make('td', '', entry.note || '—'));
+    return tr;
+  }
+
+  function updateMore() {
+    var button = document.getElementById('moreBtn');
+    button.hidden = offset >= total || loading;
+    button.disabled = loading;
+    button.textContent = loading ? '加载中…' : '加载更多';
+  }
+
+  async function load(reset) {
+    if (loading) return;
+    loading = true;
+    if (reset) {
+      offset = 0;
+      total = 0;
+      document.getElementById('ledgerBody').textContent = '';
+    }
+    updateMore();
+    try {
+      var data = await T.api('/ledger?limit=' + limit + '&offset=' + offset);
+      var body = document.getElementById('ledgerBody');
+      (data.entries || []).forEach(function (entry) {
+        body.appendChild(row(entry));
+      });
+      offset += (data.entries || []).length;
+      total = Number(data.total || 0);
+      T.setText('totalText', T.formatCoins(total) + ' 条');
+      document.getElementById('emptyState').hidden = total !== 0;
+      T.showError('errorBox', '');
+    } catch (error) {
+      T.showError('errorBox', T.errorText(error));
+    } finally {
+      loading = false;
+      updateMore();
+    }
+  }
+
+  async function loadWallet() {
+    try {
+      var data = await T.api('/wallet');
+      var coins = data.wallet ? data.wallet.coins : 0;
+      T.setBalance(coins);
+      T.setText('walletCoins', T.formatCoins(coins));
+    } catch (error) {
+      T.showError('errorBox', T.errorText(error));
+    }
+  }
+
+  document.getElementById('moreBtn').addEventListener('click', function () { load(false); });
+  loadWallet();
+  load(true);
+})();
+</script>
+</body>
+</html>

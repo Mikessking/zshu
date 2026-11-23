@@ -35,6 +35,7 @@ os.environ.update({
     "MEIHUA_LOG_DB": str(TMP / "data" / "journal.db"),
     "MEIHUA_USER_DB": str(TMP / "data" / "users.db"),
     "MEIHUA_RECORD_DB": str(TMP / "tianshu.db"),
+    "MEIHUA_TIANYOU_DB": str(TMP / "tianyou.db"),
     "MEIHUA_AI_DB": str(TMP / "data" / "ai.db"),
     "MEIHUA_NETWORK_DB": str(TMP / "network.db"),
     "MEIHUA_RUNTIME": str(TMP / "runtime"),
@@ -187,6 +188,48 @@ def db_counts(path):
             }
     except Exception:
         return {}
+
+
+def tianyou_play_guess(cookie, tag):
+    """用服务端返回的 low/high 做二分，最多 7 次猜中，返回最后一次响应。"""
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/guess/start",
+        {"request_id": "start-" + tag}, cookie=cookie,
+    )
+    start_payload = json_of((status, raw, {}))
+    session = start_payload.get("session") or {}
+    if status != 200 or not session.get("id"):
+        return status, start_payload, {}, "", {}
+    state = session.get("state") or {}
+    low = int(state.get("low") or 1)
+    high = int(state.get("high") or 100)
+    last_payload = {}
+    last_rid = ""
+    last_body = {}
+    last_status = status
+    for attempt in range(7):
+        if attempt:
+            # 天游对单用户操作有 350ms 最小间隔，自测按真实节奏提交。
+            time.sleep(0.4)
+        guess = (low + high) // 2
+        last_rid = "act-" + tag + "-" + str(attempt)
+        last_body = {
+            "session_id": session.get("id"),
+            "request_id": last_rid,
+            "guess": guess,
+        }
+        last_status, raw, _ = http(
+            "POST", "/api/v1/modules/tianyou/games/guess/action",
+            last_body, cookie=cookie,
+        )
+        last_payload = json_of((last_status, raw, {}))
+        session = last_payload.get("session") or {}
+        state = session.get("state") or {}
+        low = int(state.get("low") or low)
+        high = int(state.get("high") or high)
+        if session.get("status") != "active":
+            break
+    return last_status, start_payload, last_payload, last_rid, last_body
 
 
 def raw_path_traversal():
@@ -1519,6 +1562,319 @@ def main() -> int:
     status, raw, _ = http("GET", "/api/v1/admin/query?module=core&view=nope", cookie=admin_cookie)
     check("未注册视图被拒绝", status == 400)
 
+    section("3.6 天游模块：大厅、游戏、金币与兑换")
+    status, raw, headers = http("GET", "/m/tianyou/")
+    check("游客访问天游入口跳转登录页",
+          status == 302 and headers.get("Location") == "/", str(status))
+    status, raw, _ = http("GET", "/m/tianyou/", cookie=user_cookie)
+    check("天游大厅页面可访问",
+          status == 200 and "天游" in raw.decode("utf-8", "replace"))
+    status, raw, _ = http("GET", "/m/tianyou/guess.html", cookie=user_cookie)
+    check("天游猜数字页面可访问", status == 200)
+    status, raw, _ = http("GET", "/m/tianyou/tianyou.css", cookie=user_cookie)
+    check("天游样式文件可访问", status == 200)
+    status, raw, _ = http("GET", "/api/v1/modules/tianyou/lobby")
+    check("未登录访问天游 API 被拒绝", status == 401, str(status))
+    status, raw, _ = http("GET", "/api/v1/modules", cookie=user_cookie)
+    login_module_ids = [m.get("id") for m in json_of((status, raw, {})).get("modules") or []]
+    check("登录用户可见天游模块", "tianyou" in login_module_ids, str(login_module_ids))
+    status, raw, _ = http("GET", "/api/v1/modules?preview=1")
+    preview_modules = json_of((status, raw, {})).get("modules") or []
+    check("游客预览可见锁定的天游模块", any(
+        m.get("id") == "tianyou" and m.get("locked") for m in preview_modules
+    ))
+
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianyou/lobby", cookie=user_cookie
+    )
+    lobby = json_of((status, raw, {}))
+    check(
+        "天游首次进入自动创建钱包并发放 100 金币",
+        status == 200 and (lobby.get("wallet") or {}).get("coins") == 100,
+        str(status) + " " + raw[:120].decode("utf-8", "replace"),
+    )
+    check("天游大厅返回两个玩法", len(lobby.get("games") or []) == 2)
+    check(
+        "天游每日游玩上限为 30",
+        (lobby.get("daily") or {}).get("plays_limit") == 30,
+    )
+
+    guess_status, guess_start, guess_final, guess_rid, guess_body = tianyou_play_guess(
+        user_cookie, "main"
+    )
+    guess_session = guess_final.get("session") or {}
+    guess_reward = int(guess_final.get("reward") or 0)
+    guess_balance = int((guess_final.get("wallet") or {}).get("coins") or 0)
+    check(
+        "天游猜数字可开始并猜中",
+        guess_status == 200 and guess_session.get("status") == "won",
+        str(guess_status) + " " + str(guess_session.get("status")),
+    )
+    check("天游猜数字发放金币", guess_reward > 0, str(guess_reward))
+    check(
+        "天游余额包含本局奖励",
+        guess_balance == 100 + guess_reward,
+        str(guess_balance) + " / " + str(guess_reward),
+    )
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/guess/action",
+        guess_body, cookie=user_cookie,
+    )
+    replay = json_of((status, raw, {}))
+    check(
+        "天游操作 request_id 幂等",
+        status == 200
+        and replay.get("reward") == guess_reward
+        and (replay.get("wallet") or {}).get("coins") == guess_balance,
+        str(status),
+    )
+
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/memory/start",
+        {"request_id": "mem-start-1"}, cookie=user_cookie,
+    )
+    memory_start = json_of((status, raw, {}))
+    memory_session = memory_start.get("session") or {}
+    check(
+        "天游记忆翻牌可开始",
+        status == 200 and (memory_session.get("state") or {}).get("cells") == 16,
+        str(status),
+    )
+    time.sleep(0.4)
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/memory/action",
+        {
+            "session_id": memory_session.get("id"),
+            "request_id": "mem-act-1",
+            "index": 0,
+        },
+        cookie=user_cookie,
+    )
+    first_flip = json_of((status, raw, {}))
+    check(
+        "天游翻牌第一张返回牌面",
+        status == 200
+        and len((first_flip.get("result") or {}).get("revealed") or []) == 1,
+        str(status),
+    )
+    time.sleep(0.4)
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/memory/action",
+        {
+            "session_id": memory_session.get("id"),
+            "request_id": "mem-act-2",
+            "index": 1,
+        },
+        cookie=user_cookie,
+    )
+    second_flip = json_of((status, raw, {}))
+    check(
+        "天游翻牌第二张返回两张牌面",
+        status == 200
+        and len((second_flip.get("result") or {}).get("revealed") or []) == 2,
+        str(status),
+    )
+    status, raw, _ = http(
+        "POST", "/api/v1/auth/login",
+        {
+            "username": "pwweb01", "password": "NewPassw0rd1",
+            "client": "app", "device_id": "tianyou-owner",
+        },
+    )
+    owner_payload = json_of((status, raw, {}))
+    owner_headers = {
+        "Authorization": "Bearer " + str(owner_payload.get("access_token") or "")
+    }
+    check("天游第二账号 App 登录", status == 200 and bool(owner_payload.get("access_token")),
+          str(status))
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianyou/sessions/" + str(memory_session.get("id")),
+        headers=owner_headers,
+    )
+    check("天游禁止读取他人对局", status == 404, str(status))
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianyou/sessions/" + str(memory_session.get("id")),
+        cookie=user_cookie,
+    )
+    check(
+        "天游可恢复本人进行中的对局",
+        status == 200 and (json_of((status, raw, {})).get("session") or {}).get("id")
+        == memory_session.get("id"),
+        str(status),
+    )
+
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/exchange",
+        {"item_id": "badge_dice", "request_id": "buy-main-1"},
+        cookie=user_cookie,
+    )
+    bought = json_of((status, raw, {}))
+    balance_after_buy = int((bought.get("wallet") or {}).get("coins") or 0)
+    check(
+        "天游可兑换虚拟道具",
+        status == 200
+        and (bought.get("item") or {}).get("owned") is True
+        and balance_after_buy == guess_balance - 60,
+        str(status) + " " + str(balance_after_buy),
+    )
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/exchange",
+        {"item_id": "badge_dice", "request_id": "buy-main-1"},
+        cookie=user_cookie,
+    )
+    duplicate_buy = json_of((status, raw, {}))
+    check(
+        "天游兑换 request_id 幂等",
+        status == 200
+        and duplicate_buy.get("duplicate") is True
+        and (duplicate_buy.get("wallet") or {}).get("coins") == balance_after_buy,
+        str(status),
+    )
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/exchange",
+        {"item_id": "badge_dice", "request_id": "buy-main-2"},
+        cookie=user_cookie,
+    )
+    check("天游重复购买返回 already_owned", status == 409, str(status))
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/exchange",
+        {"item_id": "frame_jade", "request_id": "buy-main-3"},
+        cookie=user_cookie,
+    )
+    check(
+        "天游金币不足返回 insufficient_coins",
+        status == 400 and json_of((status, raw, {})).get("code") == "insufficient_coins",
+        str(status),
+    )
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianyou/items", cookie=user_cookie
+    )
+    items_payload = json_of((status, raw, {}))
+    items = items_payload.get("items") or []
+    check(
+        "天游道具目录与已拥有标记",
+        status == 200 and len(items) == 6
+        and any(item.get("id") == "badge_dice" and item.get("owned") for item in items),
+        str(status),
+    )
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianyou/ledger?limit=20&offset=0", cookie=user_cookie
+    )
+    ledger_payload = json_of((status, raw, {}))
+    check(
+        "天游金币流水包含欢迎、奖励与兑换",
+        status == 200
+        and ledger_payload.get("total", 0) >= 3
+        and (ledger_payload.get("entries") or [{}])[0].get("balance_after") == balance_after_buy,
+        str(status) + " " + str(ledger_payload.get("total")),
+    )
+
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianyou/wallet", cookie=user_cookie
+    )
+    balance_before_cap = int(
+        ((json_of((status, raw, {}))).get("wallet") or {}).get("coins") or 0
+    )
+    day_key = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 8 * 3600))
+    import sqlite3
+
+    with sqlite3.connect(str(TMP / "tianyou.db")) as conn:
+        conn.execute(
+            "INSERT INTO daily (user_id, day, plays, reward) VALUES (?, ?, 0, ?) "
+            "ON CONFLICT(user_id, day) DO UPDATE SET reward = excluded.reward",
+            (alice_id, day_key, 300),
+        )
+    time.sleep(0.4)
+    cap_status, cap_start, cap_final, cap_rid, cap_body = tianyou_play_guess(
+        user_cookie, "cap"
+    )
+    cap_session = cap_final.get("session") or {}
+    cap_balance = int((cap_final.get("wallet") or {}).get("coins") or 0)
+    check(
+        "天游每日奖励上限生效",
+        cap_status == 200
+        and cap_session.get("status") == "won"
+        and cap_final.get("reward") == 0
+        and cap_final.get("reward_capped") is True,
+        str(cap_status) + " " + str(cap_final.get("reward")),
+    )
+    check(
+        "天游达到奖励上限后余额不变",
+        cap_balance == balance_before_cap,
+        str(cap_balance) + " / " + str(balance_before_cap),
+    )
+
+    status, raw, _ = http(
+        "GET",
+        "/api/v1/admin/query?module=tianyou&view=ledger&user_id=" + str(alice_id),
+        cookie=admin_cookie,
+    )
+    admin_ledger = json_of((status, raw, {}))
+    check(
+        "天游账本可通过管理端只读查询",
+        status == 200 and admin_ledger.get("total", 0) >= 3,
+        str(status) + " " + str(admin_ledger.get("total")),
+    )
+    check(
+        "天游管理视图不含敏感字段",
+        not any(
+            field in (admin_ledger.get("fields") or [])
+            for field in ("password", "password_hash", "token", "request_id")
+        ),
+    )
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianyou/status", cookie=user_cookie
+    )
+    user_status = json_of((status, raw, {}))
+    check(
+        "天游普通用户状态不含管理指标",
+        status == 200 and "wallets" not in user_status,
+        str(status),
+    )
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianyou/status", cookie=admin_cookie
+    )
+    admin_status = json_of((status, raw, {}))
+    check(
+        "天游管理端状态可读",
+        status == 200
+        and admin_status.get("games") == 2
+        and admin_status.get("wallets", 0) >= 1,
+        str(status) + " " + str(admin_status.get("wallets")),
+    )
+    status, raw, _ = http(
+        "GET", "/api/v1/admin/query?module=tianyou&view=nope",
+        cookie=admin_cookie,
+    )
+    check("天游未注册视图被拒绝", status == 400, str(status))
+    status, raw, _ = http(
+        "GET", "/api/v1/admin/query?module=tianyou&view=ledger",
+        cookie=user_cookie,
+    )
+    check("普通用户不能查询天游账本", status == 403, str(status))
+
+    pwweb_user = users.get_user_by_username("pwweb01") or {}
+    pwweb_id = int(pwweb_user.get("id") or 0)
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianyou/lobby", headers=owner_headers
+    )
+    check("天游注销测试账号可创建钱包", status == 200, str(status))
+    from modules.tianyou import backend as tianyou_backend
+
+    purge_detail = tianyou_backend.purge_user_data(pwweb_id)
+    with sqlite3.connect(str(TMP / "tianyou.db")) as conn:
+        remaining = {}
+        for table in ("wallets", "ledger", "sessions", "actions", "daily", "inventory"):
+            remaining[table] = conn.execute(
+                "SELECT COUNT(*) FROM " + table + " WHERE user_id = ?", (pwweb_id,)
+            ).fetchone()[0]
+    check(
+        "天游注销钩子清理账号数据",
+        sum(int(value or 0) for value in purge_detail.values()) > 0
+        and not any(remaining.values()),
+        str(purge_detail) + " " + str(remaining),
+    )
+
     section("4. 未授权、封禁与路径穿越")
     status, raw, _ = http("GET", "/api/casts")
     check("未登录访问模块 API 被拒绝", status == 401)
@@ -1767,9 +2123,14 @@ def main() -> int:
         cert_provider.subprocess.run = original_run
     command = " ".join(str(item) for item in (captured.get("args") or []))
     if task_ok:
+        wrapper_path = cert_provider.RUNTIME_DIR / "cert_renew_task.cmd"
+        wrapper_text = (
+            wrapper_path.read_text(encoding="utf-8", errors="replace")
+            if wrapper_path.exists() else ""
+        )
         check(
             "自动续期任务命令包含证书脚本",
-            str(cert_script) in command,
+            str(wrapper_path) in command and str(cert_script) in wrapper_text,
             command[-200:],
         )
     else:

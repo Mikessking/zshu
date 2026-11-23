@@ -77,7 +77,41 @@ MODULE_VIEWS = {
             "time": "ts",
             "filters": ["user_id", "mode"],
         },
-    }
+    },
+    "tianyou": {
+        "wallets": {
+            "label": "天游钱包",
+            "db": "tianyou",
+            "table": "wallets",
+            "fields": ["user_id", "username", "coins", "created_at", "updated_at"],
+            "time": "updated_at",
+            "filters": ["user_id"],
+        },
+        "ledger": {
+            "label": "天游金币账本",
+            "db": "tianyou",
+            "table": "ledger",
+            "fields": ["id", "user_id", "username", "ts", "kind", "amount", "balance_after", "ref_type", "ref_id", "note"],
+            "time": "ts",
+            "filters": ["user_id", "kind"],
+        },
+        "sessions": {
+            "label": "天游对局",
+            "db": "tianyou",
+            "table": "sessions",
+            "fields": ["id", "user_id", "game_id", "status", "reward", "created_at", "finished_at"],
+            "time": "created_at",
+            "filters": ["user_id", "game_id", "status"],
+        },
+        "inventory": {
+            "label": "天游道具库存",
+            "db": "tianyou",
+            "table": "inventory",
+            "fields": ["user_id", "item_id", "acquired_at"],
+            "time": "acquired_at",
+            "filters": ["user_id", "item_id"],
+        },
+    },
 }
 
 
@@ -127,11 +161,12 @@ def _connect(view: dict):
 
         ai_store.ensure_db()
         return ai_store.connect()
-    if view["db"] == "tianshu":
-        db_path = module_registry.module_data_path("tianshu")
+    if view["db"] in ("tianshu", "tianyou"):
+        module_id = view["db"]
+        db_path = module_registry.module_data_path(module_id)
         if not db_path:
             raise ValueError("模块未安装")
-        backend = module_registry.load_backend("tianshu")
+        backend = module_registry.load_backend(module_id)
         if backend and hasattr(backend, "ensure_data"):
             backend.ensure_data()
         if not db_path.exists():

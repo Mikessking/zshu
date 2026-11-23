@@ -124,6 +124,67 @@ actor APIClient {
         )
     }
 
+    func tianyouLobby() async throws -> TianyouLobby {
+        let data = try await send(path: "/api/v1/modules/tianyou/lobby")
+        return try decode(TianyouLobby.self, data)
+    }
+
+    func tianyouStart(gameId: String, requestId: String) async throws -> TianyouStartResponse {
+        let data = try await send(
+            path: "/api/v1/modules/tianyou/games/\(gameId)/start",
+            method: "POST",
+            body: ["request_id": requestId]
+        )
+        return try decode(TianyouStartResponse.self, data)
+    }
+
+    func tianyouAction(
+        gameId: String,
+        sessionId: Int,
+        requestId: String,
+        guess: Int? = nil,
+        index: Int? = nil
+    ) async throws -> TianyouActionResponse {
+        var body: [String: Any] = [
+            "session_id": sessionId,
+            "request_id": requestId,
+        ]
+        if let guess { body["guess"] = guess }
+        if let index { body["index"] = index }
+        let data = try await send(
+            path: "/api/v1/modules/tianyou/games/\(gameId)/action",
+            method: "POST",
+            body: body
+        )
+        return try decode(TianyouActionResponse.self, data)
+    }
+
+    func tianyouSession(id: Int) async throws -> TianyouSessionResponse {
+        let data = try await send(path: "/api/v1/modules/tianyou/sessions/\(id)")
+        return try decode(TianyouSessionResponse.self, data)
+    }
+
+    func tianyouItems() async throws -> TianyouItemsResponse {
+        let data = try await send(path: "/api/v1/modules/tianyou/items")
+        return try decode(TianyouItemsResponse.self, data)
+    }
+
+    func tianyouExchange(itemId: String, requestId: String) async throws -> TianyouExchangeResponse {
+        let data = try await send(
+            path: "/api/v1/modules/tianyou/exchange",
+            method: "POST",
+            body: ["item_id": itemId, "request_id": requestId]
+        )
+        return try decode(TianyouExchangeResponse.self, data)
+    }
+
+    func tianyouLedger(limit: Int = 20, offset: Int = 0) async throws -> TianyouLedgerResponse {
+        let data = try await send(
+            path: "/api/v1/modules/tianyou/ledger?limit=\(limit)&offset=\(offset)"
+        )
+        return try decode(TianyouLedgerResponse.self, data)
+    }
+
     private func send(
         path: String,
         method: String = "GET",

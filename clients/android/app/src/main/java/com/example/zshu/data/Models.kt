@@ -281,3 +281,183 @@ data class AppConfigResponse(
     val app: AppInfo? = null,
     @SerialName("server_time") val serverTime: String? = null
 )
+
+@Serializable
+data class TianyouWallet(
+    val coins: Int = 0,
+    @SerialName("updated_at") val updatedAt: Long = 0
+)
+
+@Serializable
+data class TianyouDaily(
+    val day: String = "",
+    val plays: Int = 0,
+    @SerialName("plays_limit") val playsLimit: Int = 0,
+    @SerialName("plays_left") val playsLeft: Int = 0,
+    val reward: Int = 0,
+    @SerialName("reward_limit") val rewardLimit: Int = 0,
+    @SerialName("reward_left") val rewardLeft: Int = 0
+)
+
+@Serializable
+data class TianyouGame(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    val rules: String = "",
+    @SerialName("reward_hint") val rewardHint: String = ""
+)
+
+@Serializable
+data class TianyouState(
+    val min: Int = 1,
+    val max: Int = 100,
+    val low: Int = 1,
+    val high: Int = 100,
+    val guesses: List<Int> = emptyList(),
+    val attempts: Int = 0,
+    @SerialName("attempts_left") val attemptsLeft: Int = 0,
+    @SerialName("max_attempts") val maxAttempts: Int = 7,
+    val rows: Int = 4,
+    val columns: Int = 4,
+    val total: Int = 8,
+    val matched: List<Int> = emptyList(),
+    val first: Int? = null,
+    val cells: Int = 16
+)
+
+@Serializable
+data class TianyouSession(
+    val id: Int,
+    @SerialName("game_id") val gameId: String = "",
+    @SerialName("game_name") val gameName: String = "",
+    val status: String = "active",
+    val state: TianyouState = TianyouState(),
+    val reward: Int = 0,
+    @SerialName("created_at") val createdAt: Long = 0,
+    @SerialName("expires_at") val expiresAt: Long = 0,
+    @SerialName("finished_at") val finishedAt: Long = 0
+)
+
+@Serializable
+data class TianyouLobbyResponse(
+    val ok: Boolean,
+    val wallet: TianyouWallet = TianyouWallet(),
+    val daily: TianyouDaily = TianyouDaily(),
+    val games: List<TianyouGame> = emptyList(),
+    @SerialName("active_sessions") val activeSessions: List<TianyouSession> = emptyList(),
+    val inventory: List<TianyouItem> = emptyList()
+)
+
+@Serializable
+data class TianyouStartRequest(@SerialName("request_id") val requestId: String)
+
+@Serializable
+data class TianyouStartResponse(
+    val ok: Boolean,
+    val session: TianyouSession,
+    val wallet: TianyouWallet = TianyouWallet(),
+    val daily: TianyouDaily = TianyouDaily()
+)
+
+@Serializable
+data class TianyouActionRequest(
+    @SerialName("session_id") val sessionId: Int,
+    @SerialName("request_id") val requestId: String,
+    val guess: Int? = null,
+    val index: Int? = null
+)
+
+@Serializable
+data class TianyouRevealedCard(
+    val index: Int,
+    val value: String = ""
+)
+
+@Serializable
+data class TianyouActionResult(
+    val guess: Int? = null,
+    val hint: String = "",
+    val attempts: Int = 0,
+    @SerialName("attempts_left") val attemptsLeft: Int = 0,
+    val revealed: List<TianyouRevealedCard> = emptyList(),
+    val pair: Boolean = false,
+    val matched: List<Int> = emptyList(),
+    val first: Int? = null,
+    val second: Int? = null
+)
+
+@Serializable
+data class TianyouActionResponse(
+    val ok: Boolean,
+    val session: TianyouSession,
+    val result: TianyouActionResult = TianyouActionResult(),
+    val reward: Int = 0,
+    @SerialName("reward_capped") val rewardCapped: Boolean = false,
+    val wallet: TianyouWallet = TianyouWallet(),
+    val daily: TianyouDaily = TianyouDaily()
+)
+
+@Serializable
+data class TianyouSessionResponse(
+    val ok: Boolean,
+    val session: TianyouSession,
+    val wallet: TianyouWallet = TianyouWallet(),
+    val daily: TianyouDaily = TianyouDaily()
+)
+
+@Serializable
+data class TianyouItem(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    val kind: String = "",
+    val price: Int = 0,
+    val owned: Boolean = false,
+    @SerialName("acquired_at") val acquiredAt: Long = 0
+)
+
+@Serializable
+data class TianyouItemsResponse(
+    val ok: Boolean,
+    val items: List<TianyouItem> = emptyList(),
+    val wallet: TianyouWallet = TianyouWallet(),
+    val inventory: List<TianyouItem> = emptyList()
+)
+
+@Serializable
+data class TianyouExchangeRequest(
+    @SerialName("item_id") val itemId: String,
+    @SerialName("request_id") val requestId: String
+)
+
+@Serializable
+data class TianyouExchangeResponse(
+    val ok: Boolean,
+    val item: TianyouItem,
+    val duplicate: Boolean = false,
+    val wallet: TianyouWallet = TianyouWallet(),
+    val inventory: List<TianyouItem> = emptyList()
+)
+
+@Serializable
+data class TianyouLedgerEntry(
+    val id: Int,
+    val ts: Long,
+    val kind: String = "",
+    val amount: Int = 0,
+    @SerialName("balance_after") val balanceAfter: Int = 0,
+    @SerialName("ref_type") val refType: String = "",
+    @SerialName("ref_id") val refId: String = "",
+    val note: String = ""
+)
+
+@Serializable
+data class TianyouLedgerResponse(
+    val ok: Boolean,
+    val entries: List<TianyouLedgerEntry> = emptyList(),
+    val total: Int = 0,
+    val limit: Int = 20,
+    val offset: Int = 0,
+    @SerialName("has_more") val hasMore: Boolean = false
+)

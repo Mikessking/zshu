@@ -144,6 +144,95 @@ class ApiContractTest {
     }
 
     @Test
+    fun tianyouEndpointsUseDocumentedPathsAndPayload() = runBlocking {
+        json(
+            """
+            {"ok":true,"wallet":{"coins":100,"updated_at":1},
+            "daily":{"day":"2026-11-23","plays":0,"plays_limit":30,"plays_left":30,
+            "reward":0,"reward_limit":300,"reward_left":300},
+            "games":[{"id":"guess","name":"猜数字","reward_hint":"最高 60 金币"}],
+            "active_sessions":[],"inventory":[]}
+            """.trimIndent()
+        )
+        val lobby = api.tianyouLobby()
+        val lobbyRequest = server.takeRequest()
+        assertEquals("GET", lobbyRequest.method)
+        assertEquals("/api/v1/modules/tianyou/lobby", lobbyRequest.path)
+        assertEquals(100, lobby.wallet.coins)
+        assertEquals("guess", lobby.games.first().id)
+
+        json(
+            """
+            {"ok":true,"session":{"id":12,"game_id":"guess","game_name":"猜数字",
+            "status":"active","state":{"low":1,"high":100,"attempts":0,"attempts_left":7},
+            "reward":0,"created_at":1,"expires_at":2,"finished_at":0},
+            "wallet":{"coins":100},"daily":{"plays":1,"plays_limit":30,"plays_left":29}}
+            """.trimIndent()
+        )
+        val started = api.tianyouStart("guess", TianyouStartRequest("start-12345678"))
+        val startRequest = server.takeRequest()
+        assertEquals("POST", startRequest.method)
+        assertEquals("/api/v1/modules/tianyou/games/guess/start", startRequest.path)
+        assertTrue(startRequest.body.readUtf8().contains("\"request_id\":\"start-12345678\""))
+        assertEquals(12, started.session.id)
+        assertEquals(7, started.session.state.attemptsLeft)
+
+        json(
+            """
+            {"ok":true,"session":{"id":12,"game_id":"guess","game_name":"猜数字",
+            "status":"active","state":{"low":43,"high":100,"attempts":1,"attempts_left":6},
+            "reward":0,"created_at":1,"expires_at":2,"finished_at":0},
+            "result":{"guess":42,"hint":"low","attempts":1,"attempts_left":6},
+            "reward":0,"reward_capped":false,
+            "wallet":{"coins":100},"daily":{"plays":1,"plays_limit":30,"plays_left":29}}
+            """.trimIndent()
+        )
+        val action = api.tianyouAction(
+            "guess",
+            TianyouActionRequest(sessionId = 12, requestId = "action-12345678", guess = 42)
+        )
+        val actionRequest = server.takeRequest()
+        assertEquals("POST", actionRequest.method)
+        assertEquals("/api/v1/modules/tianyou/games/guess/action", actionRequest.path)
+        val actionBody = actionRequest.body.readUtf8()
+        assertTrue(actionBody.contains("\"session_id\":12"))
+        assertTrue(actionBody.contains("\"guess\":42"))
+        assertEquals("low", action.result.hint)
+
+        json(
+            """
+            {"ok":true,"item":{"id":"badge_dice","name":"骰子徽章","description":"",
+            "kind":"badge","price":60,"owned":true},"duplicate":false,
+            "wallet":{"coins":40},"inventory":[]}
+            """.trimIndent()
+        )
+        val exchange = api.tianyouExchange(
+            TianyouExchangeRequest(itemId = "badge_dice", requestId = "buy-12345678")
+        )
+        val exchangeRequest = server.takeRequest()
+        assertEquals("POST", exchangeRequest.method)
+        assertEquals("/api/v1/modules/tianyou/exchange", exchangeRequest.path)
+        val exchangeBody = exchangeRequest.body.readUtf8()
+        assertTrue(exchangeBody.contains("\"item_id\":\"badge_dice\""))
+        assertTrue(exchangeBody.contains("\"request_id\":\"buy-12345678\""))
+        assertEquals(40, exchange.wallet.coins)
+
+        json(
+            """
+            {"ok":true,"entries":[{"id":1,"ts":1795400000000,"kind":"game_reward",
+            "amount":20,"balance_after":120,"ref_type":"game","ref_id":"12",
+            "note":"完成 猜数字"}],"total":1,"limit":20,"offset":0,"has_more":false}
+            """.trimIndent()
+        )
+        val ledger = api.tianyouLedger(limit = 20, offset = 0)
+        val ledgerRequest = server.takeRequest()
+        assertEquals("GET", ledgerRequest.method)
+        assertEquals("/api/v1/modules/tianyou/ledger?limit=20&offset=0", ledgerRequest.path)
+        assertEquals(1, ledger.total)
+        assertEquals(20, ledger.entries.first().amount)
+    }
+
+    @Test
     fun savePreferencesSendsDefaultMode() = runBlocking {
         json("""{"ok":true,"prefs":{"theme":"dark","default_mode":"coin"}}""")
 

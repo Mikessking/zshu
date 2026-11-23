@@ -12,6 +12,7 @@
 - 本机 HTTP 冒烟：健康检查、登录页、个人中心跳转、管理端 403、天枢页面与 `common.js`、起卦、记录分页/同步/删除、临时账号注销及数据清理、管理员票据拒绝转发请求、公网 HTTP 认证接口 403、413、异步访问统计。
 - 针对性验证：长 API Key 往返、刷新令牌 7/30 天、超管用户名注册拦截、推送原子领取/逐设备重试/失效令牌清理、证书私钥仅 runtime/tls、私钥 ACL、证书备份失败中止、管理端重配顺序、模块权限、同步游标、AI 用量。
 - 最新启动日志：无 Traceback / ERROR。
+- 天游模块：`python tools/selftest_phase1.py` 319/319 通过；H5 大厅、猜数字、记忆翻牌已在本地临时服务完成浏览器冒烟；Android `gradlew :app:testDebugUnitTest` 与 `:app:assembleDebug` 通过。
 
 ## 2. 保留未执行：HTTPS / 公网测试
 
@@ -40,3 +41,9 @@
   `python clients/ios/scripts/build_simulator.py` 完成编译验证。
 - `TianshuWeb` 计划任务当前未注册，服务为本机直接拉起；需要开机自启时请在综合管理器重新部署。
 - 本轮新增 `modules/tianshu/frontend/common.js`，提交/部署时必须一并包含。
+- 天游模块（`modules/tianyou`）为纯新增模块：H5 页面、金币账本、猜数字与记忆翻牌已接入；
+  Android 契约测试与 Debug 构建已通过，仍需在真机/模拟器完成一局并兑换；
+  iOS 仅做静态契约检查，需在 macOS 上编译后再做同样验证。
+- 天游数据文件 `modules/tianyou/data/tianyou.db` 首次访问自动创建；部署/备份时需包含该目录。
+- 本地桌面/管理器冒烟时若 `TCL_LIBRARY`/`TK_LIBRARY` 指向不可用的运行时，Tk 会报
+  `Can't find a usable init.tcl`；运行自测前清除这两个环境变量即可。

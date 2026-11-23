@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天游 · 游戏大厅</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23d9a84e'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23152027' font-family='sans-serif'%3E%E6%B8%B8%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/m/tianyou/tianyou.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <a class="brand" href="/m/tianyou/">
+      <span class="brand-mark">游</span>
+      <span><strong>天游</strong><small>游戏大厅</small></span>
+    </a>
+    <nav class="nav">
+      <a href="/m/tianyou/items.html">道具兑换</a>
+      <a href="/m/tianyou/ledger.html">金币流水</a>
+      <span class="coin-chip">金币 <b id="coinBalance">—</b></span>
+    </nav>
+  </header>
+
+  <section class="hero panel">
+    <p class="eyebrow">天游 · 轻量游戏</p>
+    <h1>玩一局，攒金币，换装束</h1>
+    <p class="muted">游戏免费参与，所有判定由服务端完成；金币只用于兑换虚拟道具，不涉及实物或现金。</p>
+    <div class="stats">
+      <div class="stat">
+        <span>今日游玩</span>
+        <b id="playsText">—</b>
+        <div class="progress"><i id="playsBar"></i></div>
+      </div>
+      <div class="stat">
+        <span>今日金币</span>
+        <b id="rewardText">—</b>
+        <div class="progress"><i id="rewardBar"></i></div>
+      </div>
+      <div class="stat">
+        <span>已拥有道具</span>
+        <b id="ownedText">—</b>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
+      <h2>选择玩法</h2>
+      <span id="lobbyStatus" class="muted">正在加载…</span>
+    </div>
+    <div id="gameGrid" class="lobby-grid">
+      <div class="panel loading">正在加载游戏…</div>
+    </div>
+  </section>
+
+  <section class="panel note-panel">
+    每日奖励上限与游玩次数按北京时间重置。进行中的对局保留 10 分钟，可随时回来继续。
+  </section>
+</div>
+
+<script src="/m/tianyou/common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var T = window.Tianyou;
+  var lobby = null;
+
+  function renderWallet() {
+    if (!lobby) return;
+    T.setBalance(lobby.wallet.coins);
+    var daily = lobby.daily || {};
+    T.setText('playsText', (daily.plays || 0) + ' / ' + (daily.plays_limit || 0));
+    T.setText('rewardText', T.formatCoins(daily.reward || 0) + ' / ' + T.formatCoins(daily.reward_limit || 0));
+    T.setText('ownedText', (lobby.inventory || []).length + ' 件');
+    var playsBar = document.getElementById('playsBar');
+    var rewardBar = document.getElementById('rewardBar');
+    if (playsBar) playsBar.style.width = T.percent(daily.plays, daily.plays_limit) + '%';
+    if (rewardBar) rewardBar.style.width = T.percent(daily.reward, daily.reward_limit) + '%';
+  }
+
+  function gameCard(game) {
+    var active = (lobby.active_sessions || []).filter(function (item) {
+      return item.game_id === game.id && item.status === 'active';
+    })[0];
+    var card = T.make('article', 'panel game-card');
+    var top = T.make('div', 'game-top');
+    top.appendChild(T.make('h3', 'game-name', game.name));
+    top.appendChild(T.make('span', 'tag', game.reward_hint || '免费参与'));
+    card.appendChild(top);
+    card.appendChild(T.make('p', 'game-desc', game.description));
+    card.appendChild(T.make('p', 'game-rules', game.rules));
+
+    var actions = T.make('div', 'game-actions');
+    if (active) {
+      var continueLink = T.make('a', 'btn btn-primary', '继续对局');
+      continueLink.href = '/m/tianyou/' + game.id + '.html?session=' + encodeURIComponent(active.id);
+      actions.appendChild(continueLink);
+    }
+    var start = T.make('button', active ? 'btn btn-ghost' : 'btn btn-primary', active ? '新开一局' : '开始游戏');
+    start.type = 'button';
+    if ((lobby.daily.plays_left || 0) <= 0) {
+      start.textContent = '今日次数已用完';
+      start.disabled = true;
+    } else {
+      start.addEventListener('click', function () { startGame(game, start); });
+    }
+    actions.appendChild(start);
+    card.appendChild(actions);
+    return card;
+  }
+
+  async function startGame(game, button) {
+    T.showError('lobbyStatus', '');
+    T.setBusy(button, true, '正在开始…');
+    try {
+      var data = await T.api('/games/' + encodeURIComponent(game.id) + '/start', {
+        method: 'POST',
+        body: { request_id: T.requestId() }
+      });
+      window.location.href = '/m/tianyou/' + game.id + '.html?session=' + encodeURIComponent(data.session.id);
+    } catch (error) {
+      T.showError('lobbyStatus', T.errorText(error));
+      T.setBusy(button, false);
+    }
+  }
+
+  async function load() {
+    try {
+      lobby = await T.api('/lobby');
+    } catch (error) {
+      T.showError('lobbyStatus', T.errorText(error));
+      var grid = document.getElementById('gameGrid');
+      if (grid) grid.textContent = '';
+      if (grid) grid.appendChild(T.make('div', 'panel loading', T.errorText(error)));
+      return;
+    }
+    renderWallet();
+    var grid = document.getElementById('gameGrid');
+    grid.textContent = '';
+    (lobby.games || []).forEach(function (game) {
+      grid.appendChild(gameCard(game));
+    });
+    T.showError('lobbyStatus', '');
+    T.setText('lobbyStatus', (lobby.games || []).length + ' 个玩法可用');
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

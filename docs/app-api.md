@@ -1,7 +1,7 @@
 # zshu App API 契约
 
-- 契约版本：v1.1.0
-- 更新时间：2026-11-22
+- 契约版本：v1.2.0
+- 更新时间：2026-11-23
 - 适用客户端：iOS / Android 原生客户端
 - 服务端：zshu Python 服务
 - 机器可读描述：`GET /api/v1/openapi.json`（OpenAPI 3.1）
@@ -703,7 +703,159 @@ Content-Type: application/json
 - 提示词模板只读接口：`GET /api/v1/modules/tianshu/ai/prompt-template`。
 - 旧接口 `/api/ai/divination`、`/api/ai/divination/quota`、`/api/prompt-template` 已下线，统一返回 410 `legacy_ai_removed`。
 
-## 7. 偏好设置
+## 7. 天游（游戏）
+
+天游与天枢共用同一套登录态；App 使用 `Authorization: Bearer <access_token>`。
+所有游戏判定、金币发放、每日额度与兑换全部在服务端完成，客户端只能提交操作意图。
+
+### 7.1 通用约定
+
+- 路径前缀：`/api/v1/modules/tianyou`
+- 所有写接口必须携带 `request_id`：8–64 位，仅允许字母、数字、`_`、`-`；重复提交同一
+  `request_id` 不会重复发奖或扣费。
+- 金币为整数；初始金币 100；每日奖励上限 300，每日游玩上限 30（北京时间）。
+- 游戏免费参与，金币只兑换虚拟道具；不支持实物、现金、转赠。
+- 进行中的对局保留 10 分钟；每个账号最多 3 个进行中对局。
+
+### 7.2 大厅
+
+```
+GET /api/v1/modules/tianyou/lobby
+```
+
+```json
+{
+  "ok": true,
+  "wallet": { "coins": 100, "updated_at": 1795400000000 },
+  "daily": {
+    "day": "2026-11-23",
+    "plays": 1, "plays_limit": 30, "plays_left": 29,
+    "reward": 50, "reward_limit": 300, "reward_left": 250
+  },
+  "games": [
+    { "id": "guess", "name": "猜数字", "description": "...", "rules": "...", "reward_hint": "最高 60 金币" },
+    { "id": "memory", "name": "记忆翻牌", "description": "...", "rules": "...", "reward_hint": "最高 50 金币" }
+  ],
+  "active_sessions": [
+    { "id": 12, "game_id": "guess", "game_name": "猜数字", "status": "active", "state": {}, "reward": 0, "created_at": 1795400000000, "expires_at": 1795400600000, "finished_at": 0 }
+  ],
+  "inventory": []
+}
+```
+
+### 7.3 开始一局
+
+```
+POST /api/v1/modules/tianyou/games/{game_id}/start
+Content-Type: application/json
+```
+
+`game_id`：`guess` 或 `memory`。
+
+```json
+{ "request_id": "b3f1c0d2-4a5e-4d8b-9c7a-1234567890ab" }
+```
+
+响应：
+
+```json
+{
+  "ok": true,
+  "session": {
+    "id": 12, "game_id": "guess", "game_name": "猜数字", "status": "active",
+    "state": { "min": 1, "max": 100, "low": 1, "high": 100, "guesses": [], "attempts": 0, "attempts_left": 7, "max_attempts": 7 },
+    "reward": 0, "created_at": 1795400000000, "expires_at": 1795400600000, "finished_at": 0
+  },
+  "wallet": { "coins": 100, "updated_at": 1795400000000 },
+  "daily": { "plays": 1, "plays_limit": 30, "plays_left": 29, "reward": 0, "reward_limit": 300, "reward_left": 300, "day": "2026-11-23" }
+}
+```
+
+### 7.4 提交操作
+
+```
+POST /api/v1/modules/tianyou/games/{game_id}/action
+Content-Type: application/json
+```
+
+猜数字：
+
+```json
+{ "session_id": 12, "request_id": "…", "guess": 42 }
+```
+
+记忆翻牌：
+
+```json
+{ "session_id": 13, "request_id": "…", "index": 5 }
+```
+
+响应字段：
+
+- `session.state`：服务端脱敏后的最新状态。
+- `result`：本步结果。猜数字含 `guess/hint/attempts/attempts_left`；翻牌含
+  `revealed/pair/matched/first/second`。
+- `reward`：本局实际发放金币（受每日上限截断后）。
+- `reward_capped`：是否因每日上限未发满。
+- `wallet` / `daily`：最新余额与每日进度。
+
+猜数字 `hint`：`low`（猜小了）、`high`（猜大了）、`correct`（猜中）。
+奖励：1–7 次猜中分别 60/50/45/40/30/20/10；7 次未中为 0。
+
+翻牌奖励：8 次配对完成 50 金币，每多一次尝试减 3，最低 10。
+
+### 7.5 恢复对局
+
+```
+GET /api/v1/modules/tianyou/sessions/{session_id}
+```
+
+只允许读取当前账号自己的对局；他人对局返回 404 `session_not_found`。
+
+### 7.6 钱包、流水、道具与兑换
+
+```
+GET  /api/v1/modules/tianyou/wallet
+GET  /api/v1/modules/tianyou/ledger?limit=20&offset=0
+GET  /api/v1/modules/tianyou/items
+POST /api/v1/modules/tianyou/exchange
+```
+
+兑换请求：
+
+```json
+{ "item_id": "badge_dice", "request_id": "…" }
+```
+
+兑换响应：
+
+```json
+{
+  "ok": true,
+  "item": { "id": "badge_dice", "name": "骰子徽章", "description": "...", "kind": "badge", "price": 60, "owned": true },
+  "duplicate": false,
+  "wallet": { "coins": 40, "updated_at": 1795400000000 },
+  "inventory": []
+}
+```
+
+### 7.7 天游错误码
+
+| HTTP | code | 场景 |
+|---|---|---|
+| 400 | `invalid_request` | 参数缺失、类型错误、越界 |
+| 400 | `insufficient_coins` | 金币不足 |
+| 404 | `game_not_found` | 玩法不存在 |
+| 404 | `item_not_found` | 道具不存在或已下架 |
+| 404 | `session_not_found` | 对局不存在或不属于当前账号 |
+| 409 | `session_finished` | 对局已结束 |
+| 409 | `session_expired` | 对局已过期 |
+| 409 | `already_owned` | 已经拥有该道具 |
+| 429 | `too_many_sessions` | 进行中对局达到上限 |
+| 429 | `daily_play_limit` | 今日游玩次数已用完 |
+| 429 | `rate_limited` | 操作过于频繁 |
+
+## 8. 偏好设置
 
 ```
 GET  /api/v1/me/preferences
@@ -716,7 +868,7 @@ Content-Type: application/json
 { "theme": "light", "language": "zh-CN", "notify": "on" }
 ```
 
-## 8. 错误码与限制
+## 9. 错误码与限制
 
 所有 `status >= 400` 的 JSON 响应都带 `code`（服务端按状态码自动补齐，或在业务层指定）。
 
@@ -742,15 +894,16 @@ Content-Type: application/json
 5. 问卦记录已支持 `offset` 分页、单条详情与删除；OpenAPI 描述文件尚未提供。
 6. 推送、深链、离线缓存与崩溃上报待补。
 
-## 9. 数据一致性约定
+## 10. 数据一致性约定
 
 - 服务端 SQLite 是唯一权威数据源。
-- H5 与 App 使用同一 `users.db`、`tianshu.db`、`network.db`。
+- H5 与 App 使用同一 `users.db`、`tianshu.db`、`tianyou.db`、`network.db`。
 - 同一账号在不同端看到同一份问卦记录、同一 AI 额度与同一偏好。
 - `/cast` 与 H5 记录写入共用 `engine` 推导，服务端不接受客户端伪造卦名。
 - App 不应在本地数据库保存权威问卦记录；离线缓存只能作为只读副本，恢复网络后以服务端为准。
 
-## 10. 兼容性声明
+## 11. 兼容性声明
 
 - H5 已切换到 `/api/v1/modules/tianshu/cast`；旧 `/api/casts` 读取保留，写入已下线（410）。
 - 若后续调整 `/cast` 响应，将按契约版本升级，并保留旧字段。
+- 天游为纯新增模块，不改变天枢与平台现有接口；客户端未接入时不影响现有功能。

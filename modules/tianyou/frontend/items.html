@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天游 · 道具兑换</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23d9a84e'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23152027' font-family='sans-serif'%3E%E6%B8%B8%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/m/tianyou/tianyou.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <a class="brand" href="/m/tianyou/">
+      <span class="brand-mark">游</span>
+      <span><strong>天游</strong><small>道具兑换</small></span>
+    </a>
+    <nav class="nav">
+      <a href="/m/tianyou/">大厅</a>
+      <a href="/m/tianyou/ledger.html">金币流水</a>
+      <span class="coin-chip">金币 <b id="coinBalance">—</b></span>
+    </nav>
+  </header>
+
+  <section class="panel stage">
+    <div class="stage-head">
+      <div>
+        <h1>道具兑换</h1>
+        <p class="muted">金币只能兑换称号、头像框、徽章等虚拟道具，不支持实物、现金或转赠。</p>
+      </div>
+      <a class="btn btn-ghost btn-small" href="/m/tianyou/">返回大厅</a>
+    </div>
+
+    <p id="errorBox" class="notice error" hidden></p>
+
+    <div class="meta-grid">
+      <div><span>当前金币</span><b id="walletCoins">—</b></div>
+      <div><span>已拥有</span><b id="ownedCount">—</b></div>
+      <div><span>兑换范围</span><b>虚拟道具</b></div>
+    </div>
+
+    <div id="itemsGrid" class="items-grid">
+      <div class="panel loading">正在加载道具…</div>
+    </div>
+  </section>
+
+  <section class="panel note-panel">
+    每个道具只能兑换一次，兑换后永久保留；金币余额与流水可在「金币流水」查看。
+  </section>
+</div>
+
+<script src="/m/tianyou/common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var T = window.Tianyou;
+  var wallet = 0;
+  var items = [];
+  var busy = false;
+
+  function kindText(kind) {
+    if (kind === 'title') return '称号';
+    if (kind === 'frame') return '头像框';
+    if (kind === 'badge') return '徽章';
+    return '道具';
+  }
+
+  function renderSummary() {
+    T.setBalance(wallet);
+    T.setText('walletCoins', T.formatCoins(wallet));
+    T.setText('ownedCount', items.filter(function (item) { return item.owned; }).length + ' 件');
+  }
+
+  function itemCard(item) {
+    var card = T.make('article', 'panel item-card');
+    card.appendChild(T.make('div', 'item-kind', kindText(item.kind)));
+    card.appendChild(T.make('h3', 'item-name', item.name));
+    card.appendChild(T.make('p', 'item-desc', item.description || ''));
+    var foot = T.make('div', 'item-foot');
+    foot.appendChild(T.make('span', 'price', T.formatCoins(item.price) + ' 金币'));
+    if (item.owned) {
+      foot.appendChild(T.make('span', 'owned-tag', '已拥有'));
+    } else {
+      var button = T.make('button', 'btn btn-primary btn-small', wallet >= item.price ? '兑换' : '金币不足');
+      button.type = 'button';
+      button.disabled = busy || wallet < item.price;
+      button.addEventListener('click', function () { exchange(item, button); });
+      foot.appendChild(button);
+    }
+    card.appendChild(foot);
+    return card;
+  }
+
+  function render() {
+    renderSummary();
+    var grid = document.getElementById('itemsGrid');
+    grid.textContent = '';
+    if (!items.length) {
+      grid.appendChild(T.make('div', 'panel loading', '暂无可兑换道具'));
+      return;
+    }
+    items.forEach(function (item) {
+      grid.appendChild(itemCard(item));
+    });
+  }
+
+  async function exchange(item, button) {
+    if (busy) return;
+    busy = true;
+    T.showError('errorBox', '');
+    T.setBusy(button, true, '兑换中…');
+    try {
+      var data = await T.api('/exchange', {
+        method: 'POST',
+        body: { item_id: item.id, request_id: T.requestId() }
+      });
+      wallet = Number(data.wallet && data.wallet.coins || 0);
+      items = items.map(function (current) {
+        return current.id === data.item.id ? data.item : current;
+      });
+      busy = false;
+      render();
+    } catch (error) {
+      busy = false;
+      T.setBusy(button, false);
+      T.showError('errorBox', T.errorText(error));
+      if (error.code === 'already_owned' || error.code === 'insufficient_coins') {
+        load();
+      }
+    }
+  }
+
+  async function load() {
+    try {
+      var data = await T.api('/items');
+      items = data.items || [];
+      wallet = Number(data.wallet && data.wallet.coins || 0);
+      T.showError('errorBox', '');
+      render();
+    } catch (error) {
+      T.showError('errorBox', T.errorText(error));
+      var grid = document.getElementById('itemsGrid');
+      grid.textContent = '';
+      grid.appendChild(T.make('div', 'panel loading', T.errorText(error)));
+    }
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>

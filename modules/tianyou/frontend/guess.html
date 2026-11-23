@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>天游 · 猜数字</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23d9a84e'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23152027' font-family='sans-serif'%3E%E6%B8%B8%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/m/tianyou/tianyou.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <a class="brand" href="/m/tianyou/">
+      <span class="brand-mark">游</span>
+      <span><strong>天游</strong><small>猜数字</small></span>
+    </a>
+    <nav class="nav">
+      <a href="/m/tianyou/">大厅</a>
+      <a href="/m/tianyou/items.html">道具兑换</a>
+      <span class="coin-chip">金币 <b id="coinBalance">—</b></span>
+    </nav>
+  </header>
+
+  <section class="panel stage">
+    <div class="stage-head">
+      <div>
+        <h1>猜数字</h1>
+        <p class="muted">1–100，最多 7 次。猜得越快，金币奖励越高。</p>
+      </div>
+      <a class="btn btn-ghost btn-small" href="/m/tianyou/">返回大厅</a>
+    </div>
+
+    <p id="errorBox" class="notice error" hidden></p>
+
+    <div id="startPane">
+      <p class="muted">本局由服务端生成秘密数字，开始后页面可随时关闭，10 分钟内回来还能继续。</p>
+      <button id="startBtn" class="btn btn-primary btn-block" type="button">开始一局</button>
+    </div>
+
+    <div id="gamePane" hidden>
+      <div class="meta-grid">
+        <div><span>剩余次数</span><b id="attemptsLeft">—</b></div>
+        <div><span>可能范围</span><b id="rangeText">—</b></div>
+        <div><span>已猜次数</span><b id="guessCount">—</b></div>
+      </div>
+      <form id="guessForm" class="guess-form">
+        <input id="guessInput" type="number" min="1" max="100" step="1" inputmode="numeric"
+               placeholder="输入 1–100" autocomplete="off">
+        <button id="guessBtn" class="btn btn-primary" type="submit">提交猜测</button>
+      </form>
+      <div id="history" class="history"></div>
+      <div id="result" class="result-box" hidden></div>
+    </div>
+  </section>
+
+  <section class="panel note-panel">
+    奖励规则：1 次猜中 60 金币，之后依次为 50 / 45 / 40 / 30 / 20 / 10；每日奖励有上限，超出部分不再发放。
+  </section>
+</div>
+
+<script src="/m/tianyou/common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var T = window.Tianyou;
+  var session = null;
+  var state = null;
+  var historyItems = [];
+  var busy = false;
+  var sessionId = Number(new URLSearchParams(window.location.search).get('session') || 0);
+
+  function showError(message) {
+    T.showError('errorBox', message || '');
+  }
+
+  function setBusy(value) {
+    busy = value;
+    var input = document.getElementById('guessInput');
+    var button = document.getElementById('guessBtn');
+    if (input) input.disabled = value;
+    if (button) button.disabled = value;
+  }
+
+  function hintText(hint) {
+    if (hint === 'low') return '太小了，再大一点';
+    if (hint === 'high') return '太大了，再小一点';
+    if (hint === 'correct') return '猜中了';
+    return '已猜过';
+  }
+
+  function hintClass(hint) {
+    if (hint === 'low') return 'hint-low';
+    if (hint === 'high') return 'hint-high';
+    if (hint === 'correct') return 'hint-correct';
+    return 'muted';
+  }
+
+  function renderHistory() {
+    var box = document.getElementById('history');
+    if (!box) return;
+    box.textContent = '';
+    historyItems.forEach(function (item, index) {
+      var row = T.make('div', 'history-item');
+      row.appendChild(T.make('span', '', '第 ' + (index + 1) + ' 次 · ' + item.guess));
+      row.appendChild(T.make('em', hintClass(item.hint), hintText(item.hint)));
+      box.appendChild(row);
+    });
+  }
+
+  function renderState() {
+    if (!session || !state) return;
+    document.getElementById('startPane').hidden = true;
+    document.getElementById('gamePane').hidden = false;
+    T.setText('attemptsLeft', (state.attempts_left != null ? state.attempts_left : state.max_attempts - state.attempts) + ' 次');
+    var low = Number(state.low || 1);
+    var high = Number(state.high || 100);
+    T.setText('rangeText', low <= high ? low + ' – ' + high : '—');
+    T.setText('guessCount', (state.attempts || 0) + ' 次');
+    renderHistory();
+  }
+
+  function renderResult() {
+    var box = document.getElementById('result');
+    var form = document.getElementById('guessForm');
+    if (!box) return;
+    if (!session || session.status === 'active') {
+      box.hidden = true;
+      if (form) form.hidden = false;
+      return;
+    }
+    box.hidden = false;
+    if (form) form.hidden = true;
+    box.textContent = '';
+    box.className = 'result-box' + (session.status === 'won' ? '' : ' lost');
+    var won = session.status === 'won';
+    box.appendChild(T.make('h2', '', won ? '本局完成' : '本局结束'));
+    box.appendChild(T.make('p', '', won ? '你猜中了秘密数字。' : '7 次机会已经用完。'));
+    var reward = T.make('div', 'reward', '+' + T.formatCoins(session.reward || 0) + ' 金币');
+    box.appendChild(reward);
+    var actions = T.make('div', 'actions');
+    var again = T.make('button', 'btn btn-primary', '再来一局');
+    again.type = 'button';
+    again.addEventListener('click', startGame);
+    var back = T.make('a', 'btn btn-ghost', '回大厅');
+    back.href = '/m/tianyou/';
+    actions.appendChild(again);
+    actions.appendChild(back);
+    box.appendChild(actions);
+  }
+
+  function applySession(data) {
+    session = data.session;
+    state = session.state || {};
+    if (data.wallet) T.setBalance(data.wallet.coins);
+    if (session.status === 'active') {
+      historyItems = (state.guesses || []).map(function (guess) {
+        return { guess: guess, hint: '' };
+      });
+    }
+    renderState();
+    renderResult();
+  }
+
+  async function startGame() {
+    if (busy) return;
+    showError('');
+    var button = document.getElementById('startBtn');
+    T.setBusy(button, true, '正在开始…');
+    try {
+      var data = await T.api('/games/guess/start', {
+        method: 'POST',
+        body: { request_id: T.requestId() }
+      });
+      historyItems = [];
+      applySession(data);
+      sessionId = data.session.id;
+      window.history.replaceState(null, '', '/m/tianyou/guess.html?session=' + encodeURIComponent(sessionId));
+    } catch (error) {
+      showError(T.errorText(error));
+    } finally {
+      T.setBusy(button, false);
+    }
+  }
+
+  async function loadSession() {
+    if (!sessionId) {
+      document.getElementById('startPane').hidden = false;
+      return;
+    }
+    try {
+      var data = await T.api('/sessions/' + encodeURIComponent(sessionId));
+      applySession(data);
+    } catch (error) {
+      showError(T.errorText(error));
+      document.getElementById('startPane').hidden = false;
+      document.getElementById('gamePane').hidden = true;
+    }
+  }
+
+  async function submitGuess(event) {
+    event.preventDefault();
+    if (busy || !session || session.status !== 'active') return;
+    var input = document.getElementById('guessInput');
+    var value = Number.parseInt(input.value, 10);
+    if (!Number.isInteger(value) || value < 1 || value > 100) {
+      showError('请输入 1–100 之间的整数');
+      return;
+    }
+    showError('');
+    setBusy(true);
+    try {
+      var data = await T.api('/games/guess/action', {
+        method: 'POST',
+        body: {
+          session_id: session.id,
+          request_id: T.requestId(),
+          guess: value
+        }
+      });
+      var result = data.result || {};
+      var last = historyItems[historyItems.length - 1];
+      if (!last || last.guess !== result.guess) {
+        historyItems.push({ guess: result.guess, hint: result.hint || '' });
+      } else {
+        last.hint = result.hint || '';
+      }
+      session = data.session;
+      state = session.state || {};
+      if (data.wallet) T.setBalance(data.wallet.coins);
+      if (session.status !== 'active') {
+        session.reward = data.reward != null ? data.reward : session.reward;
+        if (data.reward_capped) {
+          showError('今日金币奖励已达上限，本局未再发放金币。');
+        }
+      }
+      renderState();
+      renderResult();
+      input.value = '';
+      input.focus();
+    } catch (error) {
+      showError(T.errorText(error));
+      if (error.code === 'session_expired' || error.code === 'session_finished') {
+        document.getElementById('startPane').hidden = false;
+        document.getElementById('gamePane').hidden = true;
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('guessForm').addEventListener('submit', submitGuess);
+  loadSession();
+})();
+</script>
+</body>
+</html>
