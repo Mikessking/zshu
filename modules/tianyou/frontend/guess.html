@@ -152,11 +152,9 @@
     session = data.session;
     state = session.state || {};
     if (data.wallet) T.setBalance(data.wallet.coins);
-    if (session.status === 'active') {
-      historyItems = (state.guesses || []).map(function (guess) {
-        return { guess: guess, hint: '' };
-      });
-    }
+    historyItems = (state.guesses || []).map(function (guess) {
+      return { guess: guess, hint: '' };
+    });
     renderState();
     renderResult();
   }

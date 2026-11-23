@@ -1,6 +1,6 @@
 # zshu App API 契约
 
-- 契约版本：v1.2.0
+- 契约版本：v1.2.1
 - 更新时间：2026-11-23
 - 适用客户端：iOS / Android 原生客户端
 - 服务端：zshu Python 服务
@@ -713,9 +713,12 @@ Content-Type: application/json
 - 路径前缀：`/api/v1/modules/tianyou`
 - 所有写接口必须携带 `request_id`：8–64 位，仅允许字母、数字、`_`、`-`；重复提交同一
   `request_id` 不会重复发奖或扣费。
+- `request_id` 与操作内容绑定：同一编号用于不同玩法、会话、猜测/翻牌参数或道具时，
+  服务端返回 409 `request_id_conflict`，客户端应换用新的 `request_id`。
 - 金币为整数；初始金币 100；每日奖励上限 300，每日游玩上限 30（北京时间）。
 - 游戏免费参与，金币只兑换虚拟道具；不支持实物、现金、转赠。
 - 进行中的对局保留 10 分钟；每个账号最多 3 个进行中对局。
+- 已结束/过期对局保留 30 天，操作幂等缓存保留 7 天，过期后自动清理。
 
 ### 7.2 大厅
 
@@ -851,6 +854,7 @@ POST /api/v1/modules/tianyou/exchange
 | 409 | `session_finished` | 对局已结束 |
 | 409 | `session_expired` | 对局已过期 |
 | 409 | `already_owned` | 已经拥有该道具 |
+| 409 | `request_id_conflict` | 同一 `request_id` 被用于不同操作或不同道具 |
 | 429 | `too_many_sessions` | 进行中对局达到上限 |
 | 429 | `daily_play_limit` | 今日游玩次数已用完 |
 | 429 | `rate_limited` | 操作过于频繁 |

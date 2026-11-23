@@ -95,7 +95,8 @@
         text = '?';
       }
       button.appendChild(T.make('span', '', text));
-      button.disabled = busy || !session || session.status !== 'active' || matched.has(index);
+      button.disabled = busy || !session || session.status !== 'active'
+        || matched.has(index) || values[index] != null || state.first === index;
       button.addEventListener('click', function () { flip(Number(this.dataset.index)); });
       grid.appendChild(button);
     }
@@ -187,7 +188,7 @@
 
   async function flip(index) {
     if (busy || !session || session.status !== 'active') return;
-    if (values[index] != null) return;
+    if (values[index] != null || state.first === index) return;
     showError('');
     busy = true;
     renderGrid();

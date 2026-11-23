@@ -12,7 +12,7 @@
 - 本机 HTTP 冒烟：健康检查、登录页、个人中心跳转、管理端 403、天枢页面与 `common.js`、起卦、记录分页/同步/删除、临时账号注销及数据清理、管理员票据拒绝转发请求、公网 HTTP 认证接口 403、413、异步访问统计。
 - 针对性验证：长 API Key 往返、刷新令牌 7/30 天、超管用户名注册拦截、推送原子领取/逐设备重试/失效令牌清理、证书私钥仅 runtime/tls、私钥 ACL、证书备份失败中止、管理端重配顺序、模块权限、同步游标、AI 用量。
 - 最新启动日志：无 Traceback / ERROR。
-- 天游模块：`python tools/selftest_phase1.py` 319/319 通过；H5 大厅、猜数字、记忆翻牌已在本地临时服务完成浏览器冒烟；Android `gradlew :app:testDebugUnitTest` 与 `:app:assembleDebug` 通过。
+- 天游模块：`python tools/selftest_phase1.py` 330/330 通过（含过期对局重复 start、request_id 冲突、幂等缓存与对局清理回归）；H5 大厅、猜数字、记忆翻牌已在本地临时服务完成浏览器冒烟；Android `gradlew :app:testDebugUnitTest` 与 `:app:assembleDebug` 通过。
 
 ## 2. 保留未执行：HTTPS / 公网测试
 
@@ -45,5 +45,6 @@
   Android 契约测试与 Debug 构建已通过，仍需在真机/模拟器完成一局并兑换；
   iOS 仅做静态契约检查，需在 macOS 上编译后再做同样验证。
 - 天游数据文件 `modules/tianyou/data/tianyou.db` 首次访问自动创建；部署/备份时需包含该目录。
+- 天游对局保留 30 天、操作幂等缓存保留 7 天；清理在每小时首次大厅/开始请求时低频触发。
 - 本地桌面/管理器冒烟时若 `TCL_LIBRARY`/`TK_LIBRARY` 指向不可用的运行时，Tk 会报
   `Can't find a usable init.tcl`；运行自测前清除这两个环境变量即可。

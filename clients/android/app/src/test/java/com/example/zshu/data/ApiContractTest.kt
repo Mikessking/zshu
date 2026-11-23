@@ -7,8 +7,10 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
+import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
@@ -230,6 +232,34 @@ class ApiContractTest {
         assertEquals("/api/v1/modules/tianyou/ledger?limit=20&offset=0", ledgerRequest.path)
         assertEquals(1, ledger.total)
         assertEquals(20, ledger.entries.first().amount)
+    }
+
+    @Test
+    fun tianyouConflictReturnsDocumentedCode() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(409)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"ok":false,"error":"request_id 已用于其他操作","code":"request_id_conflict"}"""
+                )
+        )
+
+        try {
+            api.tianyouAction(
+                "guess",
+                TianyouActionRequest(
+                    sessionId = 12,
+                    requestId = "dup-12345678",
+                    guess = 50
+                )
+            )
+            fail("expected HttpException")
+        } catch (error: HttpException) {
+            assertEquals(409, error.code())
+            val body = error.response()?.errorBody()?.string().orEmpty()
+            assertTrue(body.contains("request_id_conflict"))
+        }
     }
 
     @Test

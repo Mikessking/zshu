@@ -5,6 +5,7 @@
 客户端只提交「开始 / 操作 / 兑换」意图与幂等 request_id。
 """
 
+import hashlib
 import json
 import re
 import threading
@@ -78,6 +79,16 @@ def _action_allowed(user_id: int) -> bool:
             for key, _value in sorted(_ACTION_LAST.items(), key=lambda item: item[1])[:remove]:
                 _ACTION_LAST.pop(key, None)
         return True
+
+
+def _action_fingerprint(game_id: str, session_id: int, data: dict) -> str:
+    """把 request_id 绑定到具体玩法、会话与关键参数，防止跨操作复用。"""
+    payload = {"game_id": str(game_id), "session_id": int(session_id)}
+    for key in ("guess", "index"):
+        if key in data:
+            payload[key] = data[key]
+    raw = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
 def _expire_sessions(conn, user_id: int, now: int) -> None:
@@ -158,6 +169,7 @@ def status(handler=None) -> dict:
 
 def _lobby(handler, user) -> None:
     now = store.now_ms()
+    store.maybe_cleanup(now)
     with store.transaction() as conn:
         wallet = economy.wallet_payload(conn, user)
         daily = economy.daily_payload(conn, user["id"])
@@ -238,15 +250,29 @@ def _start(handler, user, game_id: str) -> None:
     data = handler.read_json_body()
     request_id = _request_id(data)
     now = store.now_ms()
+    store.maybe_cleanup(now)
     with store.transaction() as conn:
         wallet = economy.wallet_payload(conn, user)
         existing = conn.execute(
             "SELECT * FROM sessions WHERE user_id = ? AND request_id = ?",
             (int(user["id"]), request_id),
         ).fetchone()
-        if existing is not None and not (
-            str(existing["status"]) == "active" and int(existing["expires_at"]) <= now
-        ):
+        if existing is not None:
+            if str(existing["game_id"]) != str(game_id):
+                raise ApiError(
+                    "request_id 已用于其他玩法", 409, "request_id_conflict"
+                )
+            if str(existing["status"]) == "active" and int(existing["expires_at"]) <= now:
+                # 同一 request_id 的旧对局已过期：标记后返回，不再插入新会话，
+                # 避免触发 (user_id, request_id) 唯一索引。
+                conn.execute(
+                    "UPDATE sessions SET status = 'expired', finished_at = ? "
+                    "WHERE id = ? AND status = 'active'",
+                    (now, int(existing["id"])),
+                )
+                existing = conn.execute(
+                    "SELECT * FROM sessions WHERE id = ?", (int(existing["id"]),)
+                ).fetchone()
             daily = economy.daily_payload(conn, user["id"])
             handler.send_json({
                 "ok": True,
@@ -290,14 +316,29 @@ def _action(handler, user, game_id: str) -> None:
     data = handler.read_json_body()
     request_id = _request_id(data)
     session_id = _int_field(data, "session_id", 1, 2 ** 63 - 1)
+    fingerprint = _action_fingerprint(game_id, session_id, data)
     now = store.now_ms()
     with store.transaction() as conn:
         cached = conn.execute(
-            "SELECT response FROM actions WHERE user_id = ? AND request_id = ?",
+            "SELECT session_id, fingerprint, response FROM actions "
+            "WHERE user_id = ? AND request_id = ?",
             (int(user["id"]), request_id),
         ).fetchone()
         if cached is not None:
+            if int(cached["session_id"]) != session_id:
+                raise ApiError(
+                    "request_id 已用于其他操作", 409, "request_id_conflict"
+                )
+            if cached["fingerprint"] and str(cached["fingerprint"]) != fingerprint:
+                raise ApiError(
+                    "request_id 已用于其他操作", 409, "request_id_conflict"
+                )
             payload = json.loads(cached["response"] or "{}")
+            cached_game = str(((payload.get("session") or {}).get("game_id")) or "")
+            if cached_game and cached_game != str(game_id):
+                raise ApiError(
+                    "request_id 已用于其他操作", 409, "request_id_conflict"
+                )
             payload["wallet"] = economy.wallet_payload(conn, user)
             payload["daily"] = economy.daily_payload(conn, user["id"])
             handler.send_json(payload)
@@ -364,10 +405,10 @@ def _action(handler, user, game_id: str) -> None:
             "daily": economy.daily_payload(conn, user["id"]),
         }
         conn.execute(
-            "INSERT INTO actions (session_id, user_id, request_id, response, created_at) "
-            "VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO actions (session_id, user_id, request_id, fingerprint, "
+            "response, created_at) VALUES (?, ?, ?, ?, ?, ?)",
             (
-                session_id, int(user["id"]), request_id,
+                session_id, int(user["id"]), request_id, fingerprint,
                 json.dumps(payload, ensure_ascii=False), now,
             ),
         )

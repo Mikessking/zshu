@@ -189,7 +189,8 @@ def exchange(conn, user, item_id: str, request_id: str) -> dict:
     user_id = _user_id(user)
     coins = ensure_wallet(conn, user)
     duplicate = conn.execute(
-        "SELECT id FROM ledger WHERE user_id = ? AND request_id = ?",
+        "SELECT kind, ref_type, ref_id FROM ledger "
+        "WHERE user_id = ? AND request_id = ?",
         (user_id, request_id),
     ).fetchone()
     item_row = conn.execute(
@@ -201,6 +202,14 @@ def exchange(conn, user, item_id: str, request_id: str) -> dict:
         raise ApiError("道具不存在或已下架", 404, "item_not_found")
     item = public_item(item_row)
     if duplicate:
+        if (
+            str(duplicate["kind"]) != "exchange"
+            or str(duplicate["ref_type"]) != "item"
+            or str(duplicate["ref_id"]) != str(item_id)
+        ):
+            raise ApiError(
+                "request_id 已用于其他操作", 409, "request_id_conflict"
+            )
         return {"item": dict(item, owned=True), "balance": coins, "duplicate": True}
     owned = conn.execute(
         "SELECT 1 FROM inventory WHERE user_id = ? AND item_id = ?",

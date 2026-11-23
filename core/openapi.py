@@ -20,6 +20,7 @@ ERROR_RESPONSES = {
     "401": {"description": "未登录或 Token 失效", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
     "403": {"description": "无权限、封禁或非安全通道", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
     "404": {"description": "资源不存在", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+    "409": {"description": "状态冲突或幂等键冲突", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
     "426": {"description": "App 版本过低", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
     "429": {"description": "请求过于频繁", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
 }

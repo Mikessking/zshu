@@ -1804,6 +1804,166 @@ def main() -> int:
         str(cap_balance) + " / " + str(balance_before_cap),
     )
 
+    section("3.6.1 天游幂等冲突、过期对局与清理")
+    expire_rid = "expire-start-1"
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/guess/start",
+        {"request_id": expire_rid}, cookie=user_cookie,
+    )
+    expire_start = json_of((status, raw, {}))
+    expire_session = expire_start.get("session") or {}
+    with sqlite3.connect(str(TMP / "tianyou.db")) as conn:
+        conn.execute(
+            "UPDATE sessions SET status = 'active', expires_at = ? WHERE id = ?",
+            (int(time.time() * 1000) - 1000, expire_session.get("id")),
+        )
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/guess/start",
+        {"request_id": expire_rid}, cookie=user_cookie,
+    )
+    expired_replay = json_of((status, raw, {}))
+    expired_session = expired_replay.get("session") or {}
+    check(
+        "天游过期对局重复 start 不返回 500",
+        status == 200
+        and expired_session.get("id") == expire_session.get("id")
+        and expired_session.get("status") == "expired"
+        and int(expired_session.get("finished_at") or 0) > 0,
+        str(status) + " " + str(expired_session.get("status")),
+    )
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/memory/start",
+        {"request_id": expire_rid}, cookie=user_cookie,
+    )
+    check(
+        "天游 start 复用 request_id 到其他玩法返回冲突",
+        status == 409
+        and json_of((status, raw, {})).get("code") == "request_id_conflict",
+        str(status),
+    )
+
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/guess/start",
+        {"request_id": "conflict-start-1"}, cookie=user_cookie,
+    )
+    conflict_start = json_of((status, raw, {}))
+    conflict_session = conflict_start.get("session") or {}
+    time.sleep(0.4)
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/guess/action",
+        {
+            "session_id": conflict_session.get("id"),
+            "request_id": "conflict-act-1",
+            "guess": 50,
+        },
+        cookie=user_cookie,
+    )
+    check("天游冲突测试操作成功", status == 200, str(status))
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/guess/action",
+        {
+            "session_id": conflict_session.get("id"),
+            "request_id": "conflict-act-1",
+            "guess": 60,
+        },
+        cookie=user_cookie,
+    )
+    check(
+        "天游 action request_id 不同参数返回冲突",
+        status == 409
+        and json_of((status, raw, {})).get("code") == "request_id_conflict",
+        str(status),
+    )
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/games/memory/action",
+        {
+            "session_id": conflict_session.get("id"),
+            "request_id": "conflict-act-1",
+            "index": 0,
+        },
+        cookie=user_cookie,
+    )
+    check(
+        "天游 action request_id 跨玩法返回冲突",
+        status == 409
+        and json_of((status, raw, {})).get("code") == "request_id_conflict",
+        str(status),
+    )
+
+    status, raw, _ = http(
+        "POST", "/api/v1/modules/tianyou/exchange",
+        {"item_id": "badge_cards", "request_id": "buy-main-1"},
+        cookie=user_cookie,
+    )
+    check(
+        "天游兑换 request_id 跨道具返回冲突",
+        status == 409
+        and json_of((status, raw, {})).get("code") == "request_id_conflict",
+        str(status),
+    )
+    status, raw, _ = http(
+        "GET", "/api/v1/modules/tianyou/items", cookie=user_cookie
+    )
+    items_after_conflict = json_of((status, raw, {})).get("items") or []
+    check(
+        "天游兑换冲突不会错误标记已拥有",
+        not any(
+            item.get("id") == "badge_cards" and item.get("owned")
+            for item in items_after_conflict
+        ),
+        str(status),
+    )
+
+    from modules.tianyou import store as tianyou_store
+
+    ty_now = int(time.time() * 1000)
+    old_action = ty_now - tianyou_store.ACTION_RETENTION_MS - 1000
+    old_session = ty_now - tianyou_store.SESSION_RETENTION_MS - 1000
+    with sqlite3.connect(str(TMP / "tianyou.db")) as conn:
+        conn.execute(
+            "INSERT INTO actions (session_id, user_id, request_id, fingerprint, "
+            "response, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (999999, 999999, "old-action-1", "", "{}", old_action),
+        )
+        conn.execute(
+            "INSERT INTO sessions (user_id, game_id, status, state, reward, "
+            "request_id, created_at, expires_at, finished_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                999999, "guess", "won", "{}", 0, "old-session-1",
+                old_session, old_session, old_session,
+            ),
+        )
+    with tianyou_store.transaction() as conn:
+        cleaned = tianyou_store.cleanup_stale(conn, ty_now)
+    with sqlite3.connect(str(TMP / "tianyou.db")) as conn:
+        old_action_left = conn.execute(
+            "SELECT COUNT(*) FROM actions WHERE user_id = 999999"
+        ).fetchone()[0]
+        old_session_left = conn.execute(
+            "SELECT COUNT(*) FROM sessions WHERE user_id = 999999"
+        ).fetchone()[0]
+    check(
+        "天游清理过期幂等缓存与对局",
+        cleaned.get("actions", 0) >= 1
+        and cleaned.get("sessions", 0) >= 1
+        and old_action_left == 0
+        and old_session_left == 0,
+        str(cleaned) + " " + str(old_action_left) + "/" + str(old_session_left),
+    )
+
+    from core import openapi as openapi_spec
+
+    action_spec = (
+        (openapi_spec.spec().get("paths") or {})
+        .get("/api/v1/modules/tianyou/games/{game_id}/action", {})
+        .get("post", {})
+    )
+    check(
+        "天游 OpenAPI 记录 409 冲突响应",
+        "409" in (action_spec.get("responses") or {}),
+    )
+
     status, raw, _ = http(
         "GET",
         "/api/v1/admin/query?module=tianyou&view=ledger&user_id=" + str(alice_id),

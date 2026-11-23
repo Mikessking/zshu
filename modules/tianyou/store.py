@@ -7,6 +7,7 @@
 
 import os
 import sqlite3
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -15,6 +16,13 @@ from core import dbutil
 
 MODULE_DIR = Path(__file__).resolve().parent
 _INITIALIZED = set()
+
+# 幂等缓存只需覆盖短期重试；已结束/过期的对局保留一个月供管理端查询。
+ACTION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
+SESSION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
+CLEANUP_INTERVAL_MS = 60 * 60 * 1000
+_CLEANUP_LOCK = threading.Lock()
+_LAST_CLEANUP = 0
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS wallets (
@@ -57,17 +65,20 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_request
     ON sessions(user_id, request_id) WHERE request_id <> '';
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_sessions_cleanup ON sessions(status, expires_at);
 
 CREATE TABLE IF NOT EXISTS actions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id INTEGER NOT NULL,
     user_id INTEGER NOT NULL,
     request_id TEXT NOT NULL,
+    fingerprint TEXT NOT NULL DEFAULT '',
     response TEXT NOT NULL DEFAULT '{}',
     created_at INTEGER NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_actions_request
     ON actions(user_id, request_id);
+CREATE INDEX IF NOT EXISTS idx_actions_created ON actions(created_at);
 
 CREATE TABLE IF NOT EXISTS daily (
     user_id INTEGER NOT NULL,
@@ -130,6 +141,15 @@ def ensure_db() -> None:
 def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
+        # 兼容已存在的天游库：为幂等缓存补充请求指纹列。
+        columns = {
+            str(row["name"])
+            for row in conn.execute("PRAGMA table_info(actions)").fetchall()
+        }
+        if "fingerprint" not in columns:
+            conn.execute(
+                "ALTER TABLE actions ADD COLUMN fingerprint TEXT NOT NULL DEFAULT ''"
+            )
         conn.executemany(
             "INSERT OR IGNORE INTO items "
             "(id, name, description, kind, price, enabled, sort) "
@@ -156,3 +176,34 @@ def transaction():
 
 def now_ms() -> int:
     return int(time.time() * 1000)
+
+
+def cleanup_stale(conn, now: int = None) -> dict:
+    """清理过期幂等缓存与已结束对局，返回删除行数。"""
+    stamp = int(now if now is not None else now_ms())
+    action_cutoff = stamp - ACTION_RETENTION_MS
+    session_cutoff = stamp - SESSION_RETENTION_MS
+    actions = conn.execute(
+        "DELETE FROM actions WHERE created_at < ?", (action_cutoff,)
+    ).rowcount
+    sessions = conn.execute(
+        "DELETE FROM sessions WHERE status IN ('won', 'lost', 'expired') "
+        "AND ((finished_at > 0 AND finished_at < ?) OR expires_at < ?)",
+        (session_cutoff, session_cutoff),
+    ).rowcount
+    return {"actions": int(actions or 0), "sessions": int(sessions or 0)}
+
+
+def maybe_cleanup(now: int = None) -> dict:
+    """低频触发清理；失败不影响正常请求。"""
+    global _LAST_CLEANUP
+    stamp = int(now if now is not None else now_ms())
+    with _CLEANUP_LOCK:
+        if _LAST_CLEANUP and stamp - _LAST_CLEANUP < CLEANUP_INTERVAL_MS:
+            return {}
+        _LAST_CLEANUP = stamp
+    try:
+        with transaction() as conn:
+            return cleanup_stale(conn, stamp)
+    except Exception:
+        return {}

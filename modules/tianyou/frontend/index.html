@@ -140,8 +140,11 @@
     (lobby.games || []).forEach(function (game) {
       grid.appendChild(gameCard(game));
     });
-    T.showError('lobbyStatus', '');
-    T.setText('lobbyStatus', (lobby.games || []).length + ' 个玩法可用');
+    var status = document.getElementById('lobbyStatus');
+    if (status) {
+      status.textContent = (lobby.games || []).length + ' 个玩法可用';
+      status.hidden = false;
+    }
   }
 
   load();
